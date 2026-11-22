@@ -97,6 +97,22 @@ app.get("/api/orders", async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 });
+ 
+// Get orders by customer mobile number
+app.get("/api/orders/customer/:phone",
+  async (req, res) => {
+    try {
+      const phone = req.params.phone;
+
+      const orders = await
+      Order . find({phone}).sort({
+        createdAt: -1,
+      });
+      res.json(orders);
+    } catch (error) {
+      res.status(500).json({message:error.message});
+    }
+  });
 
 // Connect MongoDB and start server
 mongoose
