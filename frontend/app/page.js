@@ -78,8 +78,15 @@ export default function Home() {
   const [authPassword, setAuthPassword] = useState("");
 
   const categories = ["All", "Bird Food", "Rabbit Food", "Bedding"];
-
-  // RESTORE LOGIN SESSION
+   
+  // ADMIN PANEL STATES
+    const [showAdminPanel, setShowAdminPanel] = useState(false);
+    const [adminDashboard, setAdminDashboard] = useState(null);
+    const [allOrders, setAllOrders] = useState([]);
+    const [isLoadingAdmin, setIsLoadingAdmin] = useState(false);
+    const [updatingOrderId, setUpadatingOrderId] = useState(null);
+  
+    // RESTORE LOGIN SESSION
   useEffect(() => {
     const savedToken = localStorage.getItem("birdFeedToken");
     const savedUser = localStorage.getItem("birdFeedUser");
@@ -387,6 +394,105 @@ export default function Home() {
     }
   };
 
+  // FETCH ADMIN DASHBOARD DATA
+  const fetchAdminData = async () => {
+  if (!authToken || authUser?.role !== "admin") {
+    alert("Access denied. Admin only.");
+    return;
+  }
+
+  try {
+    setIsLoadingAdmin(true);
+
+    const headers = {
+      Authorization: `Bearer ${authToken}`,
+    };
+
+    const [dashboardResponse, ordersResponse] = await Promise.all([
+      fetch(`${API}/api/admin/dashboard`, { headers }),
+      fetch(`${API}/api/admin/orders`, { headers }),
+    ]);
+
+    const dashboardData = await dashboardResponse.json();
+    const ordersData = await ordersResponse.json();
+
+    if (!dashboardResponse.ok) {
+      throw new Error(dashboardData.message || "Unable to load dashboard.");
+    }
+
+    if (!ordersResponse.ok) {
+      throw new Error(ordersData.message || "Unable to load orders.");
+    }
+
+    setAdminDashboard(dashboardData);
+    setAllOrders(ordersData);
+    setShowMyOrders(false);
+    setShowCart(false);
+    setShowAdminPanel(true);
+
+  } catch (error) {
+    console.error("Admin Dashboard Error:", error);
+    alert(error.message || "Unable to load Admin Panel.");
+  } finally {
+    setIsLoadingAdmin(false);
+  }
+};
+
+// UPDATE ORDER STATUS
+const updateOrderStatus = async (orderId, newStatus) => {
+  try {
+    setUpdatingOrderId(orderId);
+
+    const response = await fetch(
+      `${API}/api/admin/orders/${orderId}/status`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ status: newStatus }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to update order status.");
+    }
+
+    setAllOrders((previousOrders) =>
+      previousOrders.map((order) =>
+        order._id === orderId
+          ? { ...order, status: newStatus }
+          : order
+      )
+    );
+
+    alert("Order status updated successfully!");
+
+    // Refresh dashboard counts
+    const dashboardResponse = await fetch(
+      `${API}/api/admin/dashboard`,
+      {
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
+      }
+    );
+
+    if (dashboardResponse.ok) {
+      const dashboardData = await dashboardResponse.json();
+      setAdminDashboard(dashboardData);
+    }
+
+  } catch (error) {
+    alert(error.message || "Something went wrong.");
+  } finally {
+    setUpdatingOrderId(null);
+  }
+};
+
   // CATEGORY CLICK
   const selectShopCategory = (categoryName) => {
     setCategory(categoryName === "Bird food" ? "Bird Food" : "All");
@@ -422,6 +528,14 @@ export default function Home() {
               <span className="user-greeting">
                 Hi, {authUser.name}
               </span>
+              {authUser.role === "admin" &&(
+                <button>
+                  className="outline-btn"
+                  onClick={fetchAdminData}
+                  disabled={isLoadingAdmin}
+                  {isLoadingAdmin ? "Loading..." : "Admin Panel"}
+                </button>
+              )}
               <button className="outline-btn" onClick={handleLogout}>
                 Logout
               </button>
@@ -663,6 +777,110 @@ export default function Home() {
           </div>
         )}
       </section>
+      {/* ADMIN DASHBOARD */}
+      {showAdminPanel && authUser?.role === "admin" && (
+        <section className="orders-section admin-section">
+          <div className="panel-heading">
+            <h2>Admin Dashboard 📊</h2>
+
+            <button
+              className="close-btn"
+              onClick={() => setShowAdminPanel(false)}
+            >
+              ×
+            </button>
+          </div>
+
+          {isLoadingAdmin ? (
+            <p>Loading dashboard...</p>
+          ) : adminDashboard ? (
+            <>
+              <div className="admin-stats">
+                <div className="order-card">
+                  <h3>Total Orders</h3>
+                  <p>{adminDashboard.totalOrders ?? 0}</p>
+                </div>
+
+                <div className="order-card">
+                  <h3>Total Customers</h3>
+                  <p>{adminDashboard.totalCustomers ?? 0}</p>
+                </div>
+
+                <div className="order-card">
+                  <h3>Pending Orders</h3>
+                  <p>{adminDashboard.pendingOrders ?? 0}</p>
+                </div>
+
+                <div className="order-card">
+                  <h3>Total Revenue</h3>
+                  <p>₹{adminDashboard.totalRevenue ?? 0}</p>
+                </div>
+              </div>
+
+              <h2>All Customer Orders 📦</h2>
+
+              {allOrders.length === 0 ? (
+                <p>No customer orders found.</p>
+              ) : (
+                <div className="orders-list">
+                  {allOrders.map((order) => (
+                    <div className="order-card" key={order._id}>
+                      <h3>Order ID: {order._id}</h3>
+
+                      <p>Customer: {order.customerName}</p>
+                      <p>Email: {order.email}</p>
+                      <p>Phone: {order.phone}</p>
+                      <p>Total Amount: ₹{order.totalAmount}</p>
+
+                      <p>
+                        Date:{" "}
+                        {order.createdAt
+                          ? new Date(order.createdAt).toLocaleDateString()
+                          : "Not available"}
+                      </p>
+
+                      <h4>Products:</h4>
+
+                      {order.items?.map((item, index) => (
+                        <p key={index}>
+                          {item.productName} × {item.quantity} — ₹
+                          {item.price * item.quantity}
+                        </p>
+                      ))}
+
+                      <p>
+                        <strong>Current Status: {order.status}</strong>
+                      </p>
+
+                      <label>Update Order Status:</label>
+
+                      <select
+                        value={order.status}
+                        disabled={updatingOrderId === order._id}
+                        onChange={(e) =>
+                          updateOrderStatus(order._id, e.target.value)
+                        }
+                      >
+                        <option value="Pending">Pending</option>
+                        <option value="Approved">Approved</option>
+                        <option value="Shipped">Shipped</option>
+                        <option value="Delivered">Delivered</option>
+                        <option value="Cancelled">Cancelled</option>
+                      </select>
+
+                      {updatingOrderId === order._id && (
+                        <p>Updating status...</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <p>Unable to load dashboard data.</p>
+          )}
+        </section>
+      )}
 
       {/* CART */}
       {showCart && (

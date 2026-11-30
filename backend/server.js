@@ -6,8 +6,11 @@ const cors = require("cors");
 
 const Product = require("./Product");
 const Order = require("./Order");
+const User = require("./User");
+
 const authRoutes = require("./auth");
 const authMiddleware = require("./authMiddleware");
+const adminMiddleware = authMiddleware.adminMiddleware;
 
 const app = express();
 
@@ -31,7 +34,7 @@ app.get("/api/products", async (req, res) => {
   }
 });
 
-// Add new product
+// Add product
 app.post("/api/products", async (req, res) => {
   try {
     const product = new Product(req.body);
@@ -43,7 +46,7 @@ app.post("/api/products", async (req, res) => {
   }
 });
 
-// Create order - Login required
+// Create customer order
 app.post("/api/orders", authMiddleware, async (req, res) => {
   try {
     const { items } = req.body;
@@ -89,13 +92,15 @@ app.post("/api/orders", authMiddleware, async (req, res) => {
     });
 
   } catch (error) {
+    console.log("Order Error:", error);
+
     res.status(500).json({
       message: "Unable to place order."
     });
   }
 });
 
-// Get logged-in customer's orders only
+// Customer: View own orders
 app.get("/api/orders/my", authMiddleware, async (req, res) => {
   try {
     const orders = await Order.find({
@@ -110,6 +115,131 @@ app.get("/api/orders/my", authMiddleware, async (req, res) => {
     });
   }
 });
+
+// ==================================
+// ADMIN PANEL APIs
+// ==================================
+
+// Admin Dashboard
+app.get(
+  "/api/admin/dashboard",
+  authMiddleware,
+  adminMiddleware,
+  async (req, res) => {
+    try {
+      const totalOrders = await Order.countDocuments();
+
+      const totalCustomers = await User.countDocuments({
+        role: { $ne: "admin" }
+      });
+
+      const pendingOrders = await Order.countDocuments({
+        status: "Pending"
+      });
+
+      const revenueResult = await Order.aggregate([
+        {
+          $match: {
+            status: { $ne: "Cancelled" }
+          }
+        },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: "$totalAmount" }
+          }
+        }
+      ]);
+
+      res.json({
+        totalOrders,
+        totalCustomers,
+        pendingOrders,
+        totalRevenue: revenueResult[0]?.total || 0
+      });
+
+    } catch (error) {
+      res.status(500).json({
+        message: "Unable to load admin dashboard."
+      });
+    }
+  }
+);
+
+// Admin: View all customer orders
+app.get(
+  "/api/admin/orders",
+  authMiddleware,
+  adminMiddleware,
+  async (req, res) => {
+    try {
+      const orders = await Order.find()
+        .populate("userId", "name email phone")
+        .sort({ createdAt: -1 });
+
+      res.json(orders);
+
+    } catch (error) {
+      res.status(500).json({
+        message: "Unable to fetch all orders."
+      });
+    }
+  }
+);
+
+// Admin: Update order status
+app.patch(
+  "/api/admin/orders/:id/status",
+  authMiddleware,
+  adminMiddleware,
+  async (req, res) => {
+    try {
+      const { status } = req.body;
+
+      const allowedStatuses = [
+        "Pending",
+        "Approved",
+        "Shipped",
+        "Delivered",
+        "Cancelled"
+      ];
+
+      if (!allowedStatuses.includes(status)) {
+        return res.status(400).json({
+          message: "Invalid order status."
+        });
+      }
+
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({
+          message: "Invalid order ID."
+        });
+      }
+
+      const order = await Order.findByIdAndUpdate(
+        req.params.id,
+        { status },
+        { new: true, runValidators: true }
+      );
+
+      if (!order) {
+        return res.status(404).json({
+          message: "Order not found."
+        });
+      }
+
+      res.json({
+        message: "Order status updated successfully!",
+        order
+      });
+
+    } catch (error) {
+      res.status(500).json({
+        message: "Unable to update order status."
+      });
+    }
+  }
+);
 
 // Connect MongoDB and start server
 mongoose

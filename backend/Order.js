@@ -5,51 +5,60 @@ const orderSchema = new mongoose.Schema(
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+      required: true
     },
 
     customerName: {
       type: String,
-      required: true,
+      required: true
     },
 
     email: {
-      type: String,
+      type: String
     },
 
     phone: {
       type: String,
-      required: true,
+      required: true
     },
 
     items: [
       {
         productName: {
           type: String,
-          required: true,
+          required: true
         },
         quantity: {
           type: Number,
-          required: true,
+          required: true
         },
         price: {
           type: Number,
-          required: true,
-        },
-      },
+          required: true
+        }
+      }
     ],
 
     totalAmount: {
       type: Number,
-      required: true,
+      required: true
     },
 
     status: {
       type: String,
-      default: "Pending",
-    },
+      enum: [
+        "Pending",
+        "Approved",
+        "Shipped",
+        "Delivered",
+        "Cancelled"
+      ],
+      default: "Pending"
+    }
   },
-  { timestamps: true }
+  {
+    timestamps: true
+  }
 );
 
 module.exports = mongoose.model("Order", orderSchema);
