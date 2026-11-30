@@ -6,15 +6,19 @@ const cors = require("cors");
 
 const Product = require("./Product");
 const Order = require("./Order");
+const authRoutes = require("./auth");
+const authMiddleware = require("./authMiddleware");
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
+app.use("/api/auth", authRoutes);
+
 // Home API
 app.get("/", (req, res) => {
-  res.send("UPDATED BACKEND TEST!");
+  res.send("Bird Feed Store Backend is Running!");
 });
 
 // Get all products
@@ -39,14 +43,28 @@ app.post("/api/products", async (req, res) => {
   }
 });
 
-// Create new order
-app.post("/api/orders", async (req, res) => {
+// Create order - Login required
+app.post("/api/orders", authMiddleware, async (req, res) => {
   try {
-    const { customerName, email, phone, items } = req.body;
+    const { items } = req.body;
 
-    if (!customerName || !phone || !Array.isArray(items) || items.length === 0) {
+    if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({
-        message: "Customer details and order items are required."
+        message: "Order items are required."
+      });
+    }
+
+    const invalidItems = items.some((item) =>
+      !item.productName ||
+      !Number.isFinite(Number(item.price)) ||
+      Number(item.price) < 0 ||
+      !Number.isInteger(Number(item.quantity)) ||
+      Number(item.quantity) < 1
+    );
+
+    if (invalidItems) {
+      return res.status(400).json({
+        message: "Invalid order items."
       });
     }
 
@@ -54,24 +72,11 @@ app.post("/api/orders", async (req, res) => {
       return total + Number(item.price) * Number(item.quantity);
     }, 0);
 
-    if (
-      items.some(item =>
-        !item.productName ||
-        !Number.isFinite(Number(item.price)) ||
-        Number(item.price) < 0 ||
-        !Number.isInteger(Number(item.quantity)) ||
-        Number(item.quantity) < 1
-      )
-    ) {
-      return res.status(400).json({
-        message: "Invalid order items."
-      });
-    }
-
     const order = new Order({
-      customerName,
-      email,
-      phone,
+      userId: req.user._id,
+      customerName: req.user.name,
+      email: req.user.email,
+      phone: req.user.phone,
       items,
       totalAmount
     });
@@ -84,35 +89,27 @@ app.post("/api/orders", async (req, res) => {
     });
 
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({
+      message: "Unable to place order."
+    });
   }
 });
 
-// Get all orders
-app.get("/api/orders", async (req, res) => {
+// Get logged-in customer's orders only
+app.get("/api/orders/my", authMiddleware, async (req, res) => {
   try {
-    const orders = await Order.find().sort({ createdAt: -1 });
+    const orders = await Order.find({
+      userId: req.user._id
+    }).sort({ createdAt: -1 });
+
     res.json(orders);
+
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({
+      message: "Unable to fetch your orders."
+    });
   }
 });
- 
-// Get orders by customer mobile number
-app.get("/api/orders/customer/:phone",
-  async (req, res) => {
-    try {
-      const phone = req.params.phone;
-
-      const orders = await
-      Order . find({phone}).sort({
-        createdAt: -1,
-      });
-      res.json(orders);
-    } catch (error) {
-      res.status(500).json({message:error.message});
-    }
-  });
 
 // Connect MongoDB and start server
 mongoose

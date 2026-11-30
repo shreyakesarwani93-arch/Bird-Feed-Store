@@ -2,17 +2,17 @@
 
 import { useEffect, useState } from "react";
 
+const API = "https://bird-feed-store.onrender.com";
+
 const initialProducts = [
   {
     id: 1,
     name: "Bird Seed Blends",
-    description:
-      "Nutritious fortified seed blends for birds. A healthy food mix for pet birds.",
+    description: "Nutritious fortified seed blends for birds. A healthy food mix for pet birds.",
     category: "Bird Food",
     price: 299,
     image: "/bird-seed.jpg",
-    details:
-      "Fortified seed blends made for pet birds. Store in a cool and dry place.",
+    details: "Fortified seed blends made for pet birds. Store in a cool and dry place.",
   },
   {
     id: 2,
@@ -21,8 +21,7 @@ const initialProducts = [
     category: "Rabbit Food",
     price: 399,
     image: "/timothy-hay.webp",
-    details:
-      "Natural dried Timothy hay. A useful source of fibre for rabbits and guinea pigs.",
+    details: "Natural dried Timothy hay. A useful source of fibre for rabbits and guinea pigs.",
   },
   {
     id: 3,
@@ -31,8 +30,7 @@ const initialProducts = [
     category: "Rabbit Food",
     price: 199,
     image: "/calcium-blocks.jpg",
-    details:
-      "Mineral calcium blocks for small pets. Provide according to the product instructions.",
+    details: "Mineral calcium blocks for small pets. Provide according to the product instructions.",
   },
   {
     id: 4,
@@ -41,13 +39,12 @@ const initialProducts = [
     category: "Bedding",
     price: 249,
     image: "/aspen-shavings.jpg",
-    details:
-      "Clean wood shavings for small animal bedding. Keep bedding dry and replace when needed.",
+    details: "Clean wood shavings for small animal bedding. Keep bedding dry and replace when needed.",
   },
 ];
 
 const shopCategories = [
-  { name: "Bird food" , image: "/images/bird-food.jpg" },
+  { name: "Bird food", image: "/images/bird-food.jpg" },
   { name: "Outdoor cages", image: "/images/outdoor-cages.jpg" },
   { name: "Wooden cages", image: "/images/wooden-cages.jpg" },
   { name: "Bird cages", image: "/images/bird-cages.jpg" },
@@ -63,39 +60,169 @@ export default function Home() {
   const [showCart, setShowCart] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
 
-  const [customerName, setCustomerName] = useState("");
-  const [phone, setPhone] = useState("");
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
-
-  const [orderPhone, setOrderPhone] = useState("");
   const [myOrders, setMyOrders] = useState([]);
   const [showMyOrders, setShowMyOrders] = useState(false);
 
+  // LOGIN / SIGNUP STATES
+  const [authToken, setAuthToken] = useState("");
+  const [authUser, setAuthUser] = useState(null);
+  const [showAuth, setShowAuth] = useState(false);
+  const [authMode, setAuthMode] = useState("login");
+  const [continueToCheckout, setContinueToCheckout] = useState(false);
+  const [isAuthenticating, setIsAuthenticating] = useState(false);
+
+  const [authName, setAuthName] = useState("");
+  const [authPhone, setAuthPhone] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+
   const categories = ["All", "Bird Food", "Rabbit Food", "Bedding"];
 
-  // LOAD PRODUCTS FROM BACKEND
+  // RESTORE LOGIN SESSION
   useEffect(() => {
-    fetch("https://bird-feed-store.onrender.com/api/products")
+    const savedToken = localStorage.getItem("birdFeedToken");
+    const savedUser = localStorage.getItem("birdFeedUser");
+
+    if (savedToken && savedUser) {
+      try {
+        setAuthToken(savedToken);
+        setAuthUser(JSON.parse(savedUser));
+      } catch {
+        localStorage.removeItem("birdFeedToken");
+        localStorage.removeItem("birdFeedUser");
+      }
+    }
+  }, []);
+
+  // LOAD PRODUCTS
+  useEffect(() => {
+    fetch(`${API}/api/products`)
       .then((response) => {
-        if (!response.ok) {
-          throw new Error("Unable to load products");
-        }
+        if (!response.ok) throw new Error("Unable to load products");
         return response.json();
       })
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
-          const formattedProducts = data.map((product) => ({
-            ...product,
-            id: product.id ?? product._id,
-          }));
-
-          setProducts(formattedProducts);
+          setProducts(
+            data.map((product) => ({
+              ...product,
+              id: product.id ?? product._id,
+            }))
+          );
         }
       })
-      .catch((error) => {
-        console.log("Using default products:", error);
-      });
+      .catch((error) => console.log("Using default products:", error));
   }, []);
+
+  // LOGOUT
+  const handleLogout = () => {
+    localStorage.removeItem("birdFeedToken");
+    localStorage.removeItem("birdFeedUser");
+    setAuthToken("");
+    setAuthUser(null);
+    setMyOrders([]);
+    setShowMyOrders(false);
+    setShowCheckout(false);
+    alert("You have been logged out.");
+  };
+
+  // LOGIN / SIGNUP
+  const handleAuthentication = async () => {
+    if (!authEmail.trim() || !authPassword.trim()) {
+      alert("Please enter your email and password.");
+      return;
+    }
+
+    if (authMode === "signup") {
+      if (!authName.trim() || !authPhone.trim()) {
+        alert("Please enter your name and mobile number.");
+        return;
+      }
+
+      if (!/^\d{10}$/.test(authPhone.trim())) {
+        alert("Please enter a valid 10-digit mobile number.");
+        return;
+      }
+
+      if (authPassword.length < 8) {
+        alert("Password must be at least 8 characters.");
+        return;
+      }
+    }
+
+    try {
+      setIsAuthenticating(true);
+
+      const endpoint =
+        authMode === "signup" ? "/api/auth/signup" : "/api/auth/login";
+
+      const body =
+        authMode === "signup"
+          ? {
+              name: authName.trim(),
+              phone: authPhone.trim(),
+              email: authEmail.trim(),
+              password: authPassword,
+            }
+          : {
+              email: authEmail.trim(),
+              password: authPassword,
+            };
+
+      const response = await fetch(`${API}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Authentication failed.");
+      }
+
+      if (!data.token || !data.user) {
+        throw new Error("Login response is incomplete. Please try again.");
+      }
+
+      localStorage.setItem("birdFeedToken", data.token);
+      localStorage.setItem("birdFeedUser", JSON.stringify(data.user));
+
+      setAuthToken(data.token);
+      setAuthUser(data.user);
+      setShowAuth(false);
+      setAuthPassword("");
+      setAuthName("");
+      setAuthPhone("");
+      setAuthEmail("");
+
+      alert(data.message || "Login successful!");
+
+      if (continueToCheckout) {
+        setShowCheckout(true);
+        setContinueToCheckout(false);
+      }
+    } catch (error) {
+      alert(error.message || "Something went wrong.");
+    } finally {
+      setIsAuthenticating(false);
+    }
+  };
+
+  // OPEN CHECKOUT
+  const openCheckout = () => {
+    if (!authToken || !authUser) {
+      setContinueToCheckout(true);
+      setAuthMode("login");
+      setShowCart(false);
+      setShowAuth(true);
+      alert("Please login or create an account before checkout.");
+      return;
+    }
+
+    setShowCheckout(true);
+  };
 
   // ADD TO CART
   const addToCart = (product) => {
@@ -119,7 +246,7 @@ export default function Home() {
     alert("Product added to cart!");
   };
 
-  // CHANGE PRODUCT QUANTITY
+  // CHANGE QUANTITY
   const changeQuantity = (productId, amount) => {
     setCart((previousCart) =>
       previousCart.map((item) =>
@@ -130,12 +257,10 @@ export default function Home() {
     );
   };
 
-  // REMOVE PRODUCT FROM CART
+  // REMOVE FROM CART
   const removeFromCart = (productId) => {
     setCart((previousCart) =>
-      previousCart.filter(
-        (item) => String(item.id) !== String(productId)
-      )
+      previousCart.filter((item) => String(item.id) !== String(productId))
     );
   };
 
@@ -165,15 +290,13 @@ export default function Home() {
     0
   );
 
-  // PLACE ORDER
+  // PLACE ORDER - LOGIN REQUIRED
   const placeOrder = async () => {
-    if (!customerName.trim() || !phone.trim()) {
-      alert("Please enter your name and mobile number.");
-      return;
-    }
-
-    if (!/^\d{10}$/.test(phone.trim())) {
-      alert("Please enter a valid 10-digit mobile number.");
+    if (!authToken || !authUser) {
+      setShowCheckout(false);
+      setAuthMode("login");
+      setContinueToCheckout(true);
+      setShowAuth(true);
       return;
     }
 
@@ -185,38 +308,38 @@ export default function Home() {
     try {
       setIsPlacingOrder(true);
 
-      const response = await fetch(
-        "https://bird-feed-store.onrender.com/api/orders",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            customerName: customerName.trim(),
-            phone: phone.trim(),
-            items: cart.map((item) => ({
-              productName: item.name,
-              quantity: item.quantity,
-              price: Number(item.price),
-            })),
-          }),
-        }
-      );
+      const response = await fetch(`${API}/api/orders`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          items: cart.map((item) => ({
+            productName: item.name,
+            quantity: item.quantity,
+            price: Number(item.price),
+          })),
+        }),
+      });
 
       const data = await response.json();
 
       if (!response.ok) {
+        if (response.status === 401) {
+          handleLogout();
+          setAuthMode("login");
+          setShowAuth(true);
+        }
         throw new Error(data.message || "Order could not be placed.");
       }
 
       alert("Order placed successfully! Order ID: " + data.order._id);
 
       setCart([]);
-      setCustomerName("");
-      setPhone("");
       setShowCheckout(false);
       setShowCart(false);
+      fetchMyOrders();
     } catch (error) {
       console.error("Order error:", error);
       alert(error.message || "Something went wrong.");
@@ -225,21 +348,30 @@ export default function Home() {
     }
   };
 
-  // FETCH CUSTOMER ORDERS
+  // FETCH ONLY LOGGED-IN CUSTOMER ORDERS
   const fetchMyOrders = async () => {
-    if (!/^\d{10}$/.test(orderPhone.trim())) {
-      alert("Please enter a valid 10-digit mobile number.");
+    if (!authToken) {
+      setAuthMode("login");
+      setShowAuth(true);
+      alert("Please login to view your orders.");
       return;
     }
 
     try {
-      const response = await fetch(
-        `https://bird-feed-store.onrender.com/api/orders/customer/${orderPhone.trim()}`
-      );
+      const response = await fetch(`${API}/api/orders/my`, {
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
+      });
 
       const data = await response.json();
 
       if (!response.ok) {
+        if (response.status === 401) {
+          handleLogout();
+          setAuthMode("login");
+          setShowAuth(true);
+        }
         throw new Error(data.message || "Unable to fetch orders.");
       }
 
@@ -247,7 +379,7 @@ export default function Home() {
       setShowMyOrders(true);
 
       if (data.length === 0) {
-        alert("No orders found for this mobile number.");
+        alert("You have not placed any orders yet.");
       }
     } catch (error) {
       console.error("My Orders Error:", error);
@@ -255,13 +387,9 @@ export default function Home() {
     }
   };
 
-  // SHOP CATEGORY CLICK
+  // CATEGORY CLICK
   const selectShopCategory = (categoryName) => {
-    if (categoryName === "Bird food") {
-      setCategory("Bird Food");
-    } else {
-      setCategory("All");
-    }
+    setCategory(categoryName === "Bird food" ? "Bird Food" : "All");
 
     document.getElementById("shop")?.scrollIntoView({
       behavior: "smooth",
@@ -274,7 +402,6 @@ export default function Home() {
       <header className="navbar" id="home">
         <a href="#home" className="brand">
           <span className="brand-icon">🦜</span>
-
           <span>
             <strong>Bird Feed Store</strong>
             <small>FEED · CARE · LOVE</small>
@@ -290,6 +417,27 @@ export default function Home() {
         </nav>
 
         <div className="nav-actions">
+          {authUser ? (
+            <>
+              <span className="user-greeting">
+                Hi, {authUser.name}
+              </span>
+              <button className="outline-btn" onClick={handleLogout}>
+                Logout
+              </button>
+            </>
+          ) : (
+            <button
+              className="outline-btn"
+              onClick={() => {
+                setAuthMode("login");
+                setShowAuth(true);
+              }}
+            >
+              Login / Signup
+            </button>
+          )}
+
           <button
             className="nav-icon cart-nav"
             onClick={() => setShowCart(!showCart)}
@@ -300,38 +448,34 @@ export default function Home() {
         </div>
       </header>
 
-      {/* HERO SECTION */}
+      {/* HERO */}
       <section className="hero">
         <div className="hero-content">
           <span className="eyebrow">FEED · CARE · LOVE</span>
-
           <h1>
             Happy Birds.
             <br />
             Happy You.
           </h1>
-
           <p>
             Premium bird food, feeders & accessories for a
             healthier, happier flock.
           </p>
-
-          <a href="#shop" className="primary-btn">
-            Shop Now
-          </a>
-
+          <a href="#shop" className="primary-btn">Shop Now</a>
           <small className="hero-note">
             Bird food / Feeders / Everyday essentials
           </small>
         </div>
 
-       <div className="hero-image">
-        <img src="/images/hero-birds.png"
-        alt="Colorful birds eating seeds from a bird feeder" />
-        <div className="hero-image-label">
-          Healthy Food for Happy Birds
+        <div className="hero-image">
+          <img
+            src="/images/hero-birds.png"
+            alt="Colorful birds eating seeds from a bird feeder"
+          />
+          <div className="hero-image-label">
+            Healthy Food for Happy Birds
+          </div>
         </div>
-       </div>
       </section>
 
       {/* SHOP BY CATEGORY */}
@@ -349,10 +493,8 @@ export default function Home() {
               onClick={() => selectShopCategory(item.name)}
             >
               <div className="category-art">
-                <img src={item.image}
-                alt={item.name} />
+                <img src={item.image} alt={item.name} />
               </div>
-
               <strong>{item.name}</strong>
             </button>
           ))}
@@ -371,13 +513,9 @@ export default function Home() {
             <span className="eyebrow">A LITTLE CARE, EVERY DAY</span>
             <h2>Best Selling Products</h2>
           </div>
-
-          <a href="#shop" className="text-link">
-            Browse the shop →
-          </a>
+          <a href="#shop" className="text-link">Browse the shop →</a>
         </div>
 
-        {/* SEARCH */}
         <div className="search-box">
           <input
             type="text"
@@ -387,14 +525,11 @@ export default function Home() {
           />
         </div>
 
-        {/* PRODUCT FILTERS */}
         <div className="categories">
           {categories.map((item) => (
             <button
               key={item}
-              className={`category-btn ${
-                category === item ? "active" : ""
-              }`}
+              className={`category-btn ${category === item ? "active" : ""}`}
               onClick={() => setCategory(item)}
             >
               {item}
@@ -402,7 +537,6 @@ export default function Home() {
           ))}
         </div>
 
-        {/* PRODUCT CARDS */}
         <div className="product-grid">
           {filteredProducts.length > 0 ? (
             filteredProducts.map((product) => (
@@ -423,24 +557,17 @@ export default function Home() {
                   <span className="product-category">
                     {product.category}
                   </span>
-
                   <h3>{product.name}</h3>
-
                   <p className="product-description">
                     {product.description}
                   </p>
-
-                  <p className="product-price">
-                    ₹{product.price}
-                  </p>
-
+                  <p className="product-price">₹{product.price}</p>
                   <button
                     className="outline-btn"
                     onClick={() => addToCart(product)}
                   >
                     Add to Cart
                   </button>
-
                   <button
                     className="details-link"
                     onClick={() => setSelectedProduct(product)}
@@ -455,7 +582,6 @@ export default function Home() {
           )}
         </div>
       </section>
-
       {/* WHY CHOOSE US */}
       <section className="why-section" id="why-us">
         <h2>Why Choose Us?</h2>
@@ -486,7 +612,6 @@ export default function Home() {
       {/* ABOUT */}
       <section className="about-section" id="about">
         <h2>About Bird Feed Store</h2>
-
         <p>
           We believe happy birds start with good care. Explore food,
           bedding and everyday essentials for your pets.
@@ -498,25 +623,14 @@ export default function Home() {
         <h2>My Orders 📦</h2>
 
         <p>
-          Enter the mobile number used while placing your order.
+          {authUser
+            ? "View your orders placed using your account."
+            : "Please login to view your orders."}
         </p>
 
-        <div className="orders-search">
-          <input
-            type="tel"
-            placeholder="Enter your 10-digit mobile number"
-            value={orderPhone}
-            onChange={(e) => setOrderPhone(e.target.value)}
-            maxLength={10}
-          />
-
-          <button
-            className="primary-btn"
-            onClick={fetchMyOrders}
-          >
-            Find My Orders
-          </button>
-        </div>
+        <button className="primary-btn" onClick={fetchMyOrders}>
+          View My Orders
+        </button>
 
         {showMyOrders && (
           <div className="orders-list">
@@ -526,18 +640,23 @@ export default function Home() {
               myOrders.map((order) => (
                 <div className="order-card" key={order._id}>
                   <h3>Order ID: {order._id}</h3>
-
                   <p>Customer: {order.customerName}</p>
                   <p>Phone: {order.phone}</p>
                   <p>Status: {order.status}</p>
                   <p>Total: ₹{order.totalAmount}</p>
-
                   <p>
                     Date:{" "}
                     {order.createdAt
                       ? new Date(order.createdAt).toLocaleDateString()
                       : "Not available"}
                   </p>
+
+                  {order.items?.map((item, index) => (
+                    <p key={index}>
+                      {item.productName} × {item.quantity} — ₹
+                      {item.price * item.quantity}
+                    </p>
+                  ))}
                 </div>
               ))
             )}
@@ -561,9 +680,7 @@ export default function Home() {
           </div>
 
           {cart.length === 0 ? (
-            <p className="empty-message">
-              Your Cart is Empty!
-            </p>
+            <p className="empty-message">Your Cart is Empty!</p>
           ) : (
             <>
               {cart.map((item) => (
@@ -601,19 +718,121 @@ export default function Home() {
                 </div>
               ))}
 
-              <h3 className="cart-total">
-                Total: ₹{cartTotal}
-              </h3>
+              <h3 className="cart-total">Total: ₹{cartTotal}</h3>
 
               <button
                 className="primary-btn"
-                onClick={() => setShowCheckout(true)}
+                onClick={openCheckout}
               >
                 Proceed to Checkout
               </button>
             </>
           )}
         </section>
+      )}
+
+      {/* LOGIN / SIGNUP MODAL */}
+      {showAuth && (
+        <div
+          className="modal-overlay"
+          onClick={() => {
+            setShowAuth(false);
+            setContinueToCheckout(false);
+          }}
+        >
+          <div
+            className="modal-box auth-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="close-btn modal-close"
+              onClick={() => {
+                setShowAuth(false);
+                setContinueToCheckout(false);
+              }}
+              aria-label="Close login"
+            >
+              ×
+            </button>
+
+            <h2>
+              {authMode === "login"
+                ? "Welcome Back!"
+                : "Create Your Account"}
+            </h2>
+
+            <p>
+              {authMode === "login"
+                ? "Login to continue shopping."
+                : "Sign up to become a Bird Feed Store customer."}
+            </p>
+
+            {authMode === "signup" && (
+              <>
+                <input
+                  type="text"
+                  placeholder="Enter Your Full Name"
+                  value={authName}
+                  onChange={(e) => setAuthName(e.target.value)}
+                />
+
+                <input
+                  type="tel"
+                  placeholder="Enter Mobile Number"
+                  value={authPhone}
+                  onChange={(e) =>
+                    setAuthPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
+                  }
+                  maxLength={10}
+                />
+              </>
+            )}
+
+            <input
+              type="email"
+              placeholder="Enter Email Address"
+              value={authEmail}
+              onChange={(e) => setAuthEmail(e.target.value)}
+            />
+
+            <input
+              type="password"
+              placeholder="Enter Password"
+              value={authPassword}
+              onChange={(e) => setAuthPassword(e.target.value)}
+            />
+
+            <button
+              className="primary-btn full-btn"
+              onClick={handleAuthentication}
+              disabled={isAuthenticating}
+            >
+              {isAuthenticating
+                ? "Please wait..."
+                : authMode === "login"
+                  ? "Login"
+                  : "Create Account"}
+            </button>
+
+            <p className="auth-switch">
+              {authMode === "login"
+                ? "Don't have an account?"
+                : "Already have an account?"}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode(
+                    authMode === "login" ? "signup" : "login"
+                  );
+                  setAuthPassword("");
+                }}
+              >
+                {authMode === "login" ? "Sign Up" : "Login"}
+              </button>
+            </p>
+          </div>
+        </div>
       )}
 
       {/* CHECKOUT */}
@@ -636,20 +855,11 @@ export default function Home() {
 
             <h2>Checkout Details</h2>
 
-            <input
-              type="text"
-              placeholder="Enter Your Name"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-            />
+            <p>Customer: {authUser?.name}</p>
+            <p>Email: {authUser?.email}</p>
+            <p>Mobile: {authUser?.phone}</p>
 
-            <input
-              type="tel"
-              placeholder="Enter Mobile Number"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              maxLength={10}
-            />
+            <h3>Order Total: ₹{cartTotal}</h3>
 
             <button
               className="primary-btn full-btn"
@@ -695,7 +905,6 @@ export default function Home() {
             />
 
             <h2>{selectedProduct.name}</h2>
-
             <p>{selectedProduct.description}</p>
 
             <p>
@@ -704,7 +913,6 @@ export default function Home() {
             </p>
 
             <h3>Price: ₹{selectedProduct.price}</h3>
-
             <p>{selectedProduct.details}</p>
 
             <button
@@ -722,15 +930,15 @@ export default function Home() {
         <div className="footer-grid">
           <div className="footer-brand">
             <h2>🦜 Bird Feed Store</h2>
-
             <small>FEED · CARE · LOVE</small>
-            <p> For healthier,happier birds.
+            <p>
+              For healthier, happier birds.
               <br />
               And the people who love them
             </p>
-            </div>
+          </div>
 
-           <div>
+          <div>
             <h3>Quick Links</h3>
             <a href="#home">Home</a>
             <a href="#shop">Shop</a>
@@ -758,7 +966,7 @@ export default function Home() {
           <span>© 2026 Bird Feed Store</span>
           <span>Feed · Care · Love</span>
         </div>
-        </footer>
-        </main>
+      </footer>
+    </main>
   );
 }
