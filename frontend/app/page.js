@@ -527,6 +527,7 @@ const updateOrderStatus = async (orderId, newStatus) => {
             <>
               <span className="user-greeting">
                 Hi, {authUser.name}
+                <small>Role: {authUser?.role || "Missing"}</small>
               </span>
               {authUser.role === "admin" &&(
                 <button>

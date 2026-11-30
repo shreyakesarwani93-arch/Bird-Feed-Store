@@ -114,6 +114,7 @@ router.post("/login", async (req, res) => {
         message: "Invalid email or password."
       });
     }
+    console.log("LOGIN ROLE CHECK:", user.email, user.role);
 
     const token = jwt.sign(
       { userId: user._id },
