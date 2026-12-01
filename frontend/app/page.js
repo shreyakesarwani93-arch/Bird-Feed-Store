@@ -84,7 +84,7 @@ export default function Home() {
     const [adminDashboard, setAdminDashboard] = useState(null);
     const [allOrders, setAllOrders] = useState([]);
     const [isLoadingAdmin, setIsLoadingAdmin] = useState(false);
-    const [updatingOrderId, setUpadatingOrderId] = useState(null);
+    const [updatingOrderId, setUpdatingOrderId] = useState(null);
   
     // RESTORE LOGIN SESSION
   useEffect(() => {
@@ -529,12 +529,14 @@ const updateOrderStatus = async (orderId, newStatus) => {
                 Hi, {authUser.name}
                 <small>Role: {authUser?.role || "Missing"}</small>
               </span>
-              {authUser.role === "admin" &&(
-                <button>
+              {authUser.role === "admin" && (
+                <button
                   className="outline-btn"
                   onClick={fetchAdminData}
                   disabled={isLoadingAdmin}
-                  {isLoadingAdmin ? "Loading..." : "Admin Panel"}
+                  >
+                    {isLoadingAdmin ? "Loading..." :
+                   "Admin Panel"}
                 </button>
               )}
               <button className="outline-btn" onClick={handleLogout}>
