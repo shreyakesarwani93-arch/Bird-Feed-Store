@@ -241,6 +241,55 @@ app.patch(
   }
 );
 
+// Admin: Update product stock
+app.patch(
+  "/api/admin/products/:id/stock",
+  authMiddleware,
+  adminMiddleware,
+  async (req, res) => {
+    try {
+      const { stock } = req.body;
+
+      if (
+        !Number.isInteger(stock) ||
+        stock < 0
+      ) {
+        return res.status(400).json({
+          message: "Stock must be a valid non-negative number."
+        });
+      }
+
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({
+          message: "Invalid product ID."
+        });
+      }
+
+      const product = await Product.findByIdAndUpdate(
+        req.params.id,
+        { stock },
+        { new: true, runValidators: true }
+      );
+
+      if (!product) {
+        return res.status(404).json({
+          message: "Product not found."
+        });
+      }
+
+      res.json({
+        message: "Product stock updated successfully!",
+        product
+      });
+
+    } catch (error) {
+      res.status(500).json({
+        message: "Unable to update product stock."
+      });
+    }
+  }
+);
+
 // Connect MongoDB and start server
 mongoose
   .connect(process.env.MONGO_URI)
