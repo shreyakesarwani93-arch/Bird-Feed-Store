@@ -24,17 +24,24 @@ const orderSchema = new mongoose.Schema(
 
     items: [
       {
+        productId: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Product",
+          required: true
+        },
         productName: {
           type: String,
           required: true
         },
         quantity: {
           type: Number,
-          required: true
+          required: true,
+          min: 1
         },
         price: {
           type: Number,
-          required: true
+          required: true,
+          min: 0
         }
       }
     ],

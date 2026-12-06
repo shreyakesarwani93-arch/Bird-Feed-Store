@@ -46,8 +46,10 @@ app.post("/api/products", async (req, res) => {
   }
 });
 
-// Create customer order
+// Create customer order with stock validation
 app.post("/api/orders", authMiddleware, async (req, res) => {
+  const session = await mongoose.startSession();
+
   try {
     const { items } = req.body;
 
@@ -58,9 +60,7 @@ app.post("/api/orders", authMiddleware, async (req, res) => {
     }
 
     const invalidItems = items.some((item) =>
-      !item.productName ||
-      !Number.isFinite(Number(item.price)) ||
-      Number(item.price) < 0 ||
+      !mongoose.isValidObjectId(item.productId) ||
       !Number.isInteger(Number(item.quantity)) ||
       Number(item.quantity) < 1
     );
@@ -71,20 +71,80 @@ app.post("/api/orders", authMiddleware, async (req, res) => {
       });
     }
 
-    const totalAmount = items.reduce((total, item) => {
-      return total + Number(item.price) * Number(item.quantity);
-    }, 0);
+    // Combine duplicate products
+    const quantities = new Map();
 
-    const order = new Order({
-      userId: req.user._id,
-      customerName: req.user.name,
-      email: req.user.email,
-      phone: req.user.phone,
-      items,
-      totalAmount
+    for (const item of items) {
+      const id = String(item.productId);
+      quantities.set(
+        id,
+        (quantities.get(id) || 0) + Number(item.quantity)
+      );
+    }
+
+    let savedOrder;
+
+    await session.withTransaction(async () => {
+      const orderItems = [];
+      let totalAmount = 0;
+
+      for (const [productId, quantity] of quantities) {
+        const product = await Product.findById(productId).session(session);
+
+        if (!product) {
+          throw new Error("Product not found.");
+        }
+
+        if (product.stock < quantity) {
+          throw new Error(
+            `${product.name} has only ${product.stock} items available.`
+          );
+        }
+
+        const updatedProduct = await Product.findOneAndUpdate(
+          {
+            _id: productId,
+            stock: { $gte: quantity }
+          },
+          {
+            $inc: { stock: -quantity }
+          },
+          {
+            new: true,
+            session
+          }
+        );
+
+        if (!updatedProduct) {
+          throw new Error(
+            `${product.name} is out of stock or stock has changed.`
+          );
+        }
+
+        orderItems.push({
+          productId: product._id,
+          productName: product.name,
+          quantity,
+          price: product.price
+        });
+
+        totalAmount += product.price * quantity;
+      }
+
+      const orders = await Order.create(
+        [{
+          userId: req.user._id,
+          customerName: req.user.name,
+          email: req.user.email,
+          phone: req.user.phone,
+          items: orderItems,
+          totalAmount
+        }],
+        { session }
+      );
+
+      savedOrder = orders[0];
     });
-
-    const savedOrder = await order.save();
 
     res.status(201).json({
       message: "Order placed successfully!",
@@ -94,11 +154,21 @@ app.post("/api/orders", authMiddleware, async (req, res) => {
   } catch (error) {
     console.log("Order Error:", error);
 
-    res.status(500).json({
-      message: "Unable to place order."
+    const clientError =
+      error.message.includes("Product") ||
+      error.message.includes("stock");
+
+    res.status(clientError ? 400 : 500).json({
+      message: clientError
+        ? error.message
+        : "Unable to place order."
     });
+
+  } finally {
+    await session.endSession();
   }
 });
+
 
 // Customer: View own orders
 app.get("/api/orders/my", authMiddleware, async (req, res) => {

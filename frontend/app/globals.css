@@ -1035,3 +1035,20 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+.in-stock {
+  color: green;
+  font-weight: 600;
+}
+
+.out-of-stock {
+  color: red;
+  font-weight: 600;
+}
+
+.outline-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background-color: #eeeeee;
+  color: #777777;
+}

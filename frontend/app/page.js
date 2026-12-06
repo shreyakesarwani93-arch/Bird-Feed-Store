@@ -233,29 +233,45 @@ export default function Home() {
     setShowCheckout(true);
   };
 
-  // ADD TO CART
-  const addToCart = (product) => {
-    setCart((previousCart) => {
-      const existingProduct = previousCart.find(
-        (item) => String(item.id) === String(product.id)
+ // ADD TO CART
+const addToCart = (product) => {
+  const availableStock = Number(product.stock);
+
+  if (!Number.isFinite(availableStock) || availableStock <= 0) {
+    alert("Sorry! This product is out of stock.");
+    return;
+  }
+
+  setCart((previousCart) => {
+    const existingProduct = previousCart.find(
+      (item) => String(item.id) === String(product.id)
+    );
+
+    const currentQuantity = existingProduct
+      ? existingProduct.quantity
+      : 0;
+
+    if (currentQuantity >= availableStock) {
+      alert("Available stock limit reached!");
+      return previousCart;
+    }
+
+    if (existingProduct) {
+      return previousCart.map((item) =>
+        String(item.id) === String(product.id)
+          ? { ...item, quantity: item.quantity + 1 }
+          : item
       );
+    }
 
-      if (existingProduct) {
-        return previousCart.map((item) =>
-          String(item.id) === String(product.id)
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
-      }
+    return [...previousCart, { ...product, quantity: 1 }];
+  });
 
-      return [...previousCart, { ...product, quantity: 1 }];
-    });
+  setSelectedProduct(null);
+  alert("Product added to cart!");
+};
 
-    setSelectedProduct(null);
-    alert("Product added to cart!");
-  };
-
-  // CHANGE QUANTITY
+ // CHANGE QUANTITY
   const changeQuantity = (productId, amount) => {
     setCart((previousCart) =>
       previousCart.map((item) =>
@@ -300,62 +316,65 @@ export default function Home() {
   );
 
   // PLACE ORDER - LOGIN REQUIRED
-  const placeOrder = async () => {
-    if (!authToken || !authUser) {
-      setShowCheckout(false);
-      setAuthMode("login");
-      setContinueToCheckout(true);
-      setShowAuth(true);
-      return;
-    }
+const placeOrder = async () => {
+  if (!authToken || !authUser) {
+    setShowCheckout(false);
+    setAuthMode("login");
+    setContinueToCheckout(true);
+    setShowAuth(true);
+    return;
+  }
 
-    if (cart.length === 0) {
-      alert("Your cart is empty.");
-      return;
-    }
+  if (cart.length === 0) {
+    alert("Your cart is empty.");
+    return;
+  }
 
-    try {
-      setIsPlacingOrder(true);
+  try {
+    setIsPlacingOrder(true);
 
-      const response = await fetch(`${API}/api/orders`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({
-          items: cart.map((item) => ({
-            productName: item.name,
-            quantity: item.quantity,
-            price: Number(item.price),
-          })),
-        }),
-      });
+    const response = await fetch(`${API}/api/orders`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({
+        items: cart.map((item) => ({
+          productId: item._id || item.id,
+          productName: item.name,
+          quantity: item.quantity,
+          price: Number(item.price),
+        })),
+      }),
+    });
 
-      const data = await response.json();
+    const data = await response.json();
 
-      if (!response.ok) {
-        if (response.status === 401) {
-          handleLogout();
-          setAuthMode("login");
-          setShowAuth(true);
-        }
-        throw new Error(data.message || "Order could not be placed.");
+    if (!response.ok) {
+      if (response.status === 401) {
+        handleLogout();
+        setAuthMode("login");
+        setShowAuth(true);
       }
 
-      alert("Order placed successfully! Order ID: " + data.order._id);
-
-      setCart([]);
-      setShowCheckout(false);
-      setShowCart(false);
-      fetchMyOrders();
-    } catch (error) {
-      console.error("Order error:", error);
-      alert(error.message || "Something went wrong.");
-    } finally {
-      setIsPlacingOrder(false);
+      throw new Error(data.message || "Order could not be placed.");
     }
-  };
+
+    alert("Order placed successfully! Order ID: " + data.order._id);
+
+    setCart([]);
+    setShowCheckout(false);
+    setShowCart(false);
+    fetchMyOrders();
+
+  } catch (error) {
+    console.error("Order error:", error);
+    alert(error.message || "Something went wrong.");
+  } finally {
+    setIsPlacingOrder(false);
+  }
+};
 
   // FETCH ONLY LOGGED-IN CUSTOMER ORDERS
   const fetchMyOrders = async () => {
@@ -735,51 +754,65 @@ const updateProductStock = async (productId, currentStock) => {
           ))}
         </div>
 
-        <div className="product-grid">
-          {filteredProducts.length > 0 ? (
-            filteredProducts.map((product) => (
-              <article className="product-card" key={product.id}>
-                <button
-                  className="product-photo-button"
-                  onClick={() => setSelectedProduct(product)}
-                  aria-label={`View ${product.name} details`}
-                >
-                  <img
-                    className="product-image"
-                    src={product.image}
-                    alt={product.name}
-                  />
-                </button>
+      <div className="product-grid">
+  {filteredProducts.length > 0 ? (
+    filteredProducts.map((product) => {
+      const isOutOfStock = Number(product.stock ?? 0) <= 0;
 
-                <div className="product-info">
-                  <span className="product-category">
-                    {product.category}
-                  </span>
-                  <h3>{product.name}</h3>
-                  <p className="product-description">
-                    {product.description}
-                  </p>
-                  <p className="product-price">₹{product.price}</p>
-                  <button
-                    className="outline-btn"
-                    onClick={() => addToCart(product)}
-                  >
-                    Add to Cart
-                  </button>
-                  <button
-                    className="details-link"
-                    onClick={() => setSelectedProduct(product)}
-                  >
-                    View Details
-                  </button>
-                </div>
-              </article>
-            ))
-          ) : (
-            <p className="no-products">Product Not Found!</p>
-          )}
-        </div>
-      </section>
+      return (
+        <article className="product-card" key={product.id}>
+          <button
+            className="product-photo-button"
+            onClick={() => setSelectedProduct(product)}
+            aria-label={`View ${product.name} details`}
+          >
+            <img
+              className="product-image"
+              src={product.image}
+              alt={product.name}
+            />
+          </button>
+
+          <div className="product-info">
+            <span className="product-category">
+              {product.category}
+            </span>
+
+            <h3>{product.name}</h3>
+
+            <p className="product-description">
+              {product.description}
+            </p>
+
+            <p className="product-price">₹{product.price}</p>
+
+            <p className={isOutOfStock ? "out-of-stock" : "in-stock"}>
+              {isOutOfStock ? "Out of Stock" : "In Stock"}
+            </p>
+
+            <button
+              className="outline-btn"
+              onClick={() => addToCart(product)}
+              disabled={isOutOfStock}
+            >
+              {isOutOfStock ? "Out of Stock" : "Add to Cart"}
+            </button>
+
+            <button
+              className="details-link"
+              onClick={() => setSelectedProduct(product)}
+            >
+              View Details
+            </button>
+          </div>
+        </article>
+      );
+    })
+  ) : (
+    <p className="no-products">Product Not Found!</p>
+  )}
+</div>
+</section>
       {/* WHY CHOOSE US */}
       <section className="why-section" id="why-us">
         <h2>Why Choose Us?</h2>
@@ -1217,48 +1250,63 @@ const updateProductStock = async (productId, currentStock) => {
       )}
 
       {/* PRODUCT DETAILS */}
-      {selectedProduct && (
-        <div
-          className="modal-overlay"
-          onClick={() => setSelectedProduct(null)}
-        >
-          <div
-            className="modal-box product-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className="close-btn modal-close"
-              onClick={() => setSelectedProduct(null)}
-              aria-label="Close product details"
-            >
-              ×
-            </button>
+{selectedProduct && (
+  <div
+    className="modal-overlay"
+    onClick={() => setSelectedProduct(null)}
+  >
+    <div
+      className="modal-box product-modal"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <button
+        className="close-btn modal-close"
+        onClick={() => setSelectedProduct(null)}
+        aria-label="Close product details"
+      >
+        ×
+      </button>
 
-            <img
-              src={selectedProduct.image}
-              alt={selectedProduct.name}
-            />
+      <img
+        src={selectedProduct.image}
+        alt={selectedProduct.name}
+      />
 
-            <h2>{selectedProduct.name}</h2>
-            <p>{selectedProduct.description}</p>
+      <h2>{selectedProduct.name}</h2>
+      <p>{selectedProduct.description}</p>
 
-            <p>
-              <strong>Category:</strong>{" "}
-              {selectedProduct.category}
-            </p>
+      <p>
+        <strong>Category:</strong>{" "}
+        {selectedProduct.category}
+      </p>
 
-            <h3>Price: ₹{selectedProduct.price}</h3>
-            <p>{selectedProduct.details}</p>
+      <h3>Price: ₹{selectedProduct.price}</h3>
+      <p>{selectedProduct.details}</p>
 
-            <button
-              className="outline-btn"
-              onClick={() => addToCart(selectedProduct)}
-            >
-              Add to Cart
-            </button>
-          </div>
-        </div>
-      )}
+      <p
+        className={
+          Number(selectedProduct.stock ?? 0) <= 0
+            ? "out-of-stock"
+            : "in-stock"
+        }
+      >
+        {Number(selectedProduct.stock ?? 0) <= 0
+          ? "Out of Stock"
+          : "In Stock"}
+      </p>
+
+      <button
+        className="outline-btn"
+        onClick={() => addToCart(selectedProduct)}
+        disabled={Number(selectedProduct.stock ?? 0) <= 0}
+      >
+        {Number(selectedProduct.stock ?? 0) <= 0
+          ? "Out of Stock"
+          : "Add to Cart"}
+      </button>
+    </div>
+  </div>
+)}
 
       {/* FOOTER */}
       <footer className="site-footer" id="contact">
