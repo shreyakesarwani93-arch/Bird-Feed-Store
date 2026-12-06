@@ -76,6 +76,7 @@ export default function Home() {
   const [authPhone, setAuthPhone] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
+  
 
   const categories = ["All", "Bird Food", "Rabbit Food", "Bedding"];
    
@@ -85,6 +86,7 @@ export default function Home() {
     const [allOrders, setAllOrders] = useState([]);
     const [isLoadingAdmin, setIsLoadingAdmin] = useState(false);
     const [updatingOrderId, setUpdatingOrderId] = useState(null);
+    const [adminProducts, setAdminProducts] = useState([]);
   
     // RESTORE LOGIN SESSION
   useEffect(() => {
@@ -394,8 +396,8 @@ export default function Home() {
     }
   };
 
-  // FETCH ADMIN DASHBOARD DATA
-  const fetchAdminData = async () => {
+ // FETCH ADMIN DASHBOARD DATA
+const fetchAdminData = async () => {
   if (!authToken || authUser?.role !== "admin") {
     alert("Access denied. Admin only.");
     return;
@@ -408,24 +410,40 @@ export default function Home() {
       Authorization: `Bearer ${authToken}`,
     };
 
-    const [dashboardResponse, ordersResponse] = await Promise.all([
+    const [
+      dashboardResponse,
+      ordersResponse,
+      productsResponse,
+    ] = await Promise.all([
       fetch(`${API}/api/admin/dashboard`, { headers }),
       fetch(`${API}/api/admin/orders`, { headers }),
+      fetch(`${API}/api/products`),
     ]);
 
     const dashboardData = await dashboardResponse.json();
     const ordersData = await ordersResponse.json();
+    const productsData = await productsResponse.json();
+    console.log("Products API Status:",productsResponse.status);
+    console.log("Products Data:",productsData);
 
     if (!dashboardResponse.ok) {
       throw new Error(dashboardData.message || "Unable to load dashboard.");
     }
 
+    setAdminProducts(productsData);
+
     if (!ordersResponse.ok) {
       throw new Error(ordersData.message || "Unable to load orders.");
     }
 
+    if (!productsResponse.ok) {
+      throw new Error(productsData.message || "Unable to load products.");
+    }
+
     setAdminDashboard(dashboardData);
     setAllOrders(ordersData);
+    setAdminProducts(productsData);
+
     setShowMyOrders(false);
     setShowCart(false);
     setShowAdminPanel(true);
@@ -490,6 +508,57 @@ const updateOrderStatus = async (orderId, newStatus) => {
     alert(error.message || "Something went wrong.");
   } finally {
     setUpdatingOrderId(null);
+  }
+};
+
+// UPDATE PRODUCT STOCK
+const updateProductStock = async (productId, currentStock) => {
+  const newStock = window.prompt(
+    "Enter new stock quantity:",
+    currentStock
+  );
+
+  if (newStock === null) return;
+
+  const stock = Number(newStock);
+
+  if (!Number.isInteger(stock) || stock < 0) {
+    alert("Please enter a valid stock quantity.");
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      `${API}/api/admin/products/${productId}/stock`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ stock }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to update stock.");
+    }
+
+    setAdminProducts((prevProducts) =>
+      prevProducts.map((product) =>
+        product._id === productId
+          ? { ...product, stock: data.product.stock }
+          : product
+      )
+    );
+
+    alert("Product stock updated successfully!");
+
+  } catch (error) {
+    console.error("Stock Update Error:", error);
+    alert(error.message);
   }
 };
 
@@ -819,6 +888,39 @@ const updateOrderStatus = async (orderId, newStatus) => {
                   <p>₹{adminDashboard.totalRevenue ?? 0}</p>
                 </div>
               </div>
+
+              <h2>Manage Product Stock 📦</h2>
+
+<div className="orders-list">
+  {adminProducts.map((product) => (
+    <div className="order-card" key={product._id}>
+      <h3>{product.name}</h3>
+
+      <p>Category: {product.category}</p>
+      <p>Price: ₹{product.price}</p>
+
+      <p>
+        Current Stock: <strong>{product.stock ?? 0}</strong>
+      </p>
+
+      <p>
+        Availability:{" "}
+        <strong>
+          {product.stock > 0 ? "In Stock" : "Out of Stock"}
+        </strong>
+      </p>
+
+      <button
+        className="primary-btn"
+        onClick={() =>
+          updateProductStock(product._id, product.stock ?? 0)
+        }
+      >
+        Update Stock
+      </button>
+    </div>
+  ))}
+</div>
 
               <h2>All Customer Orders 📦</h2>
 

@@ -936,7 +936,7 @@ button {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: black;
+  display: block;
   border-radius: inherit;
 }
 /* ADMIN DASHBOARD */
