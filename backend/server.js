@@ -151,22 +151,37 @@ app.post("/api/orders", authMiddleware, async (req, res) => {
       order: savedOrder
     });
 
-  } catch (error) {
-    console.log("Order Error:", error);
+ } catch (error) {
+  console.log("Order Error:", error);
 
-    const clientError =
-      error.message.includes("Product") ||
-      error.message.includes("stock");
+  const isStockError =
+    error.message.includes("has only") ||
+    error.message.includes("out of stock");
 
-    res.status(clientError ? 400 : 500).json({
-      message: clientError
-        ? error.message
-        : "Unable to place order."
+  const isValidationError =
+    error.message.includes("Product not found") ||
+    error.message.includes("Invalid order") ||
+    error.message.includes("Order items");
+
+  if (isStockError) {
+    return res.status(400).json({
+      message: "This product is out of stock. Please update your cart and try again."
     });
-
-  } finally {
-    await session.endSession();
   }
+
+  if (isValidationError) {
+    return res.status(400).json({
+      message: error.message
+    });
+  }
+
+  return res.status(500).json({
+    message: "Unable to place order. Please try again later."
+  });
+
+} finally {
+  await session.endSession();
+}
 });
 
 
