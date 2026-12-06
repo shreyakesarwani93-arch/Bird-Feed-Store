@@ -540,10 +540,23 @@ const updateProductStock = async (productId, currentStock) => {
       }
     );
 
-    const data = await response.json();
+    const responseText = await response.text();
+
+    let data;
+
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      console.error("Backend Response:", responseText);
+      throw new Error(
+        "Backend returned an invalid response. Please check API."
+      );
+    }
 
     if (!response.ok) {
-      throw new Error(data.message || "Unable to update stock.");
+      throw new Error(
+        data.message || "Unable to update stock."
+      );
     }
 
     setAdminProducts((prevProducts) =>
@@ -558,10 +571,9 @@ const updateProductStock = async (productId, currentStock) => {
 
   } catch (error) {
     console.error("Stock Update Error:", error);
-    alert(error.message);
+    alert(error.message || "Something went wrong.");
   }
 };
-
   // CATEGORY CLICK
   const selectShopCategory = (categoryName) => {
     setCategory(categoryName === "Bird food" ? "Bird Food" : "All");
