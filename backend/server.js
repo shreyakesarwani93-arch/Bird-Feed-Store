@@ -131,17 +131,28 @@ app.post("/api/orders", authMiddleware, async (req, res) => {
         totalAmount += product.price * quantity;
       }
 
-      const orders = await Order.create(
-        [{
-          userId: req.user._id,
-          customerName: req.user.name,
-          email: req.user.email,
-          phone: req.user.phone,
-          items: orderItems,
-          totalAmount
-        }],
-        { session }
-      );
+    
+    const orders = await Order.create(
+  [{
+    userId: req.user._id,
+    customerName: req.user.name,
+    email: req.user.email,
+    phone: req.user.phone,
+    items: orderItems,
+    totalAmount,
+
+    trackingId: `BFS-${Date.now()}`,
+
+    status: "Pending",
+
+    statusHistory: [{
+      status: "Pending",
+      updatedAt: new Date(),
+      note: "Your order has been placed successfully."
+    }]
+  }],
+  { session }
+  );
 
       savedOrder = orders[0];
     });
@@ -282,11 +293,13 @@ app.patch(
       const { status } = req.body;
 
       const allowedStatuses = [
-        "Pending",
-        "Approved",
-        "Shipped",
-        "Delivered",
-        "Cancelled"
+            "Pending",
+            "Approved",
+            "Packed",
+            "Shipped",
+            "Out for Delivery",
+            "Delivered",
+            "Cancelled"
       ];
 
       if (!allowedStatuses.includes(status)) {
@@ -300,19 +313,21 @@ app.patch(
           message: "Invalid order ID."
         });
       }
+        const order = await Order.findById(req.params.id);
 
-      const order = await Order.findByIdAndUpdate(
-        req.params.id,
-        { status },
-        { new: true, runValidators: true }
-      );
-
-      if (!order) {
-        return res.status(404).json({
-          message: "Order not found."
+        if(!order) {
+          return res.status(404).json({
+            message: "Order not found."
+          })
+        }
+        order.status = status;
+        order.statusHistory.push({
+          status,
+          updatedAt: new DataTransfer(),
+          note: 'Order status updated to $ {status}'
         });
-      }
-
+        await order.save();
+     
       res.json({
         message: "Order status updated successfully!",
         order

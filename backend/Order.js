@@ -22,6 +22,32 @@ const orderSchema = new mongoose.Schema(
       required: true
     },
 
+    deliveryAddress: {
+      addressLine: String,
+      city: String,
+      state: String,
+      postalCode: String,
+      country: {
+        type: String,
+        default: "India"
+      }
+    },
+
+    trackingId: {
+      type: String,
+      unique: true,
+      sparse: true
+    },
+
+    courierName: {
+      type: String,
+      default: ""
+    },
+
+    estimatedDelivery: {
+      type: Date
+    },
+
     items: [
       {
         productId: {
@@ -54,14 +80,42 @@ const orderSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: [
-        "Pending",
-        "Approved",
-        "Shipped",
-        "Delivered",
-        "Cancelled"
+          "Pending",
+            "Approved",
+            "Packed",
+            "Shipped",
+            "Out for Delivery",
+            "Delivered",
+            "Cancelled"
+        
       ],
       default: "Pending"
-    }
+    },
+
+    statusHistory: [
+      {
+        status: {
+          type: String,
+          enum: [
+            "Pending",
+            "Approved",
+            "Packed",
+            "Shipped",
+            "Out for Delivery",
+            "Delivered",
+            "Cancelled"
+          ]
+        },
+        updatedAt: {
+          type: Date,
+          default: Date.now
+        },
+        note: {
+          type: String,
+          default: ""
+        }
+      }
+    ]
   },
   {
     timestamps: true
