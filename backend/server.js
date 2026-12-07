@@ -293,13 +293,13 @@ app.patch(
       const { status } = req.body;
 
       const allowedStatuses = [
-            "Pending",
-            "Approved",
-            "Packed",
-            "Shipped",
-            "Out for Delivery",
-            "Delivered",
-            "Cancelled"
+        "Pending",
+        "Approved",
+        "Packed",
+        "Shipped",
+        "Out for Delivery",
+        "Delivered",
+        "Cancelled"
       ];
 
       if (!allowedStatuses.includes(status)) {
@@ -313,29 +313,39 @@ app.patch(
           message: "Invalid order ID."
         });
       }
-        const order = await Order.findById(req.params.id);
 
-        if(!order) {
-          return res.status(404).json({
-            message: "Order not found."
-          })
-        }
-        order.status = status;
-        order.statusHistory.push({
-          status,
-          updatedAt: new DataTransfer(),
-          note: 'Order status updated to $ {status}'
+      const order = await Order.findById(req.params.id);
+
+      if (!order) {
+        return res.status(404).json({
+          message: "Order not found."
         });
-        await order.save();
-     
+      }
+
+      order.status = status;
+
+      if (!Array.isArray(order.statusHistory)) {
+        order.statusHistory = [];
+      }
+
+      order.statusHistory.push({
+        status: status,
+        updatedAt: new Date(),
+        note: `Order status updated to ${status}.`
+      });
+
+      await order.save();
+
       res.json({
         message: "Order status updated successfully!",
         order
       });
 
     } catch (error) {
+      console.error("Update Order Status Error:", error);
+
       res.status(500).json({
-        message: "Unable to update order status."
+        message: error.message
       });
     }
   }
@@ -384,7 +394,7 @@ app.patch(
 
     } catch (error) {
       res.status(500).json({
-        message: "Unable to update product stock."
+        message: error.message
       });
     }
   }
