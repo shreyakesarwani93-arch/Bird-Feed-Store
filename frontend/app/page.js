@@ -10,7 +10,7 @@ const initialProducts = [
     name: "Bird Seed Blends",
     description: "Nutritious fortified seed blends for birds. A healthy food mix for pet birds.",
     category: "Bird Food",
-    price: 299,
+    price: 500,
     image: "/bird-seed.jpg",
     details: "Fortified seed blends made for pet birds. Store in a cool and dry place.",
   },
@@ -76,6 +76,10 @@ export default function Home() {
   const [authPhone, setAuthPhone] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice ,setMaxPrice] = useState("");
+  const [availability, setAvailability] = useState("All");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
   
 
   const categories = ["All", "Bird Food", "Rabbit Food", "Bedding"];
@@ -112,6 +116,7 @@ export default function Home() {
         return response.json();
       })
       .then((data) => {
+        console.log("PRODUCT API DATA:",data);
         if (Array.isArray(data) && data.length > 0) {
           setProducts(
             data.map((product) => ({
@@ -213,7 +218,8 @@ export default function Home() {
         setContinueToCheckout(false);
       }
     } catch (error) {
-      alert(error.message || "Something went wrong.");
+      console.error("UPDATED ORDER ERROR:", error);
+      alert(error.message || "Something went wrong."); 
     } finally {
       setIsAuthenticating(false);
     }
@@ -289,21 +295,39 @@ const addToCart = (product) => {
     );
   };
 
-  // FILTER PRODUCTS
-  const filteredProducts = products.filter((product) => {
-    const searchText = search.toLowerCase().trim();
+// FILTER PRODUCTS
+const filteredProducts = products.filter((product) => {
+  const searchText = search.toLowerCase().trim();
 
-    const matchesSearch =
-      product.name?.toLowerCase().includes(searchText) ||
-      product.description?.toLowerCase().includes(searchText) ||
-      product.category?.toLowerCase().includes(searchText);
+  const matchesSearch =
+    product.name?.toLowerCase().includes(searchText) ||
+    product.description?.toLowerCase().includes(searchText) ||
+    product.category?.toLowerCase().includes(searchText);
 
-    const matchesCategory =
-      category === "All" || product.category === category;
+  const matchesCategory =
+    category === "All" || product.category === category;
 
-    return matchesSearch && matchesCategory;
-  });
+  const price = Number(product.price);
 
+  const matchesMinPrice =
+    minPrice === "" || price >= Number(minPrice);
+
+  const matchesMaxPrice =
+    maxPrice === "" || price <= Number(maxPrice);
+
+  const matchesAvailability =
+    availability === "All" ||
+    (availability === "In Stock" && Number(product.stock) > 0) ||
+    (availability === "Out of Stock" && Number(product.stock) === 0);
+
+  return (
+    matchesSearch &&
+    matchesCategory &&
+    matchesMinPrice &&
+    matchesMaxPrice &&
+    matchesAvailability
+  );
+});
   // CART TOTAL
   const cartCount = cart.reduce(
     (total, item) => total + item.quantity,
@@ -325,56 +349,67 @@ const placeOrder = async () => {
     return;
   }
 
+  
   if (cart.length === 0) {
-    alert("Your cart is empty.");
-    return;
-  }
+  alert("Your cart is empty.");
+  return;
+}
+
+   if (!deliveryAddress.trim()) {
+  alert("Please enter your complete delivery address.");
+  return;
+}
 
   try {
     setIsPlacingOrder(true);
 
-    const response = await fetch(`${API}/api/orders`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${authToken}`,
-      },
-      body: JSON.stringify({
-        items: cart.map((item) => ({
-          productId: item._id || item.id,
-          productName: item.name,
-          quantity: item.quantity,
-          price: Number(item.price),
-        })),
-      }),
-    });
+   
+const response = await fetch(`${API}/api/orders`, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${authToken}`,
+  },
+  body: JSON.stringify({
+    deliveryAddress: deliveryAddress.trim(),
 
-    const data = await response.json();
+    items: cart.map((item) => ({
+      productId: item._id || item.id,
+      productName: item.name,
+      quantity: item.quantity,
+      price: Number(item.price),
+    })),
+  }),
+});
 
-    if (!response.ok) {
-      if (response.status === 401) {
-        handleLogout();
-        setAuthMode("login");
-        setShowAuth(true);
-      }
+const data = await response.json();
 
-      throw new Error(data.message || "Order could not be placed.");
-    }
-
-    alert("Order placed successfully! Order ID: " + data.order._id);
-
-    setCart([]);
-    setShowCheckout(false);
-    setShowCart(false);
-    fetchMyOrders();
-
-  } catch (error) {
-    console.error("Order error:", error);
-    alert(error.message || "Something went wrong.");
-  } finally {
-    setIsPlacingOrder(false);
+if (!response.ok) {
+  if (response.status === 401) {
+    handleLogout();
+    setAuthMode("login");
+    setShowAuth(true);
   }
+
+  throw new Error(data.message || "Order could not be placed.");
+}
+
+alert("Order placed successfully! Order ID: " + data.order._id);
+
+setCart([]);
+setDeliveryAddress("");
+setShowCheckout(false);
+setShowCart(false);
+fetchMyOrders();
+
+} catch (error) {
+  console.error("Order error:", error);
+  alert(error.message || "Something went wrong.");
+} finally {
+  setIsPlacingOrder(false);
+}
 };
+
 
   // FETCH ONLY LOGGED-IN CUSTOMER ORDERS
   const fetchMyOrders = async () => {
@@ -498,14 +533,13 @@ const updateOrderStatus = async (orderId, newStatus) => {
       throw new Error(data.message || "Unable to update order status.");
     }
 
-    setAllOrders((previousOrders) =>
+   setAllOrders((previousOrders) =>
       previousOrders.map((order) =>
-        order._id === orderId
-          ? { ...order, status: newStatus }
-          : order
-      )
-    );
-
+      order._id === orderId
+      ? data.order
+      : order
+  )
+);
     alert("Order status updated successfully!");
 
     // Refresh dashboard counts
@@ -753,6 +787,54 @@ const updateProductStock = async (productId, currentStock) => {
             </button>
           ))}
         </div>
+        <div className="filter-panel">
+  <h3>Filter Products</h3>
+
+  <div className="filter-group">
+    <label>Minimum Price (₹)</label>
+    <input
+      type="number"
+      placeholder="Min price"
+      value={minPrice}
+      onChange={(e) => setMinPrice(e.target.value)}
+    />
+  </div>
+
+  <div className="filter-group">
+    <label>Maximum Price (₹)</label>
+    <input
+      type="number"
+      placeholder="Max price"
+      value={maxPrice}
+      onChange={(e) => setMaxPrice(e.target.value)}
+    />
+  </div>
+
+  <div className="filter-group">
+    <label>Availability</label>
+    <select
+      value={availability}
+      onChange={(e) => setAvailability(e.target.value)}
+    >
+      <option value="All">All Products</option>
+      <option value="In Stock">In Stock</option>
+      <option value="Out of Stock">Out of Stock</option>
+    </select>
+  </div>
+
+  <button
+    className="outline-btn"
+    onClick={() => {
+      setMinPrice("");
+      setMaxPrice("");
+      setAvailability("All");
+      setSearch("");
+      setCategory("All");
+    }}
+  >
+    Clear Filters
+  </button>
+</div>
 
       <div className="product-grid">
   {filteredProducts.length > 0 ? (
@@ -784,7 +866,7 @@ const updateProductStock = async (productId, currentStock) => {
               {product.description}
             </p>
 
-            <p className="product-price">₹{product.price}</p>
+            <p className="product-price">₹{Number(product.price) || 0}</p>
 
             <p className={isOutOfStock ? "out-of-stock" : "in-stock"}>
               {isOutOfStock ? "Out of Stock" : "In Stock"}
@@ -864,36 +946,143 @@ const updateProductStock = async (productId, currentStock) => {
         </button>
 
         {showMyOrders && (
-          <div className="orders-list">
-            {myOrders.length === 0 ? (
-              <p>No orders found.</p>
-            ) : (
-              myOrders.map((order) => (
-                <div className="order-card" key={order._id}>
-                  <h3>Order ID: {order._id}</h3>
-                  <p>Customer: {order.customerName}</p>
-                  <p>Phone: {order.phone}</p>
-                  <p>Status: {order.status}</p>
-                  <p>Total: ₹{order.totalAmount}</p>
-                  <p>
-                    Date:{" "}
-                    {order.createdAt
-                      ? new Date(order.createdAt).toLocaleDateString()
-                      : "Not available"}
-                  </p>
+  <div className="orders-list">
+    {myOrders.length === 0 ? (
+      <p>No orders found.</p>
+    ) : (
+      myOrders.map((order) => {
+        const trackingSteps = [
+          "Pending",
+          "Approved",
+          "Packed",
+          "Shipped",
+          "Out for Delivery",
+          "Delivered",
+        ];
 
-                  {order.items?.map((item, index) => (
-                    <p key={index}>
-                      {item.productName} × {item.quantity} — ₹
-                      {item.price * item.quantity}
-                    </p>
-                  ))}
+        const currentIndex = trackingSteps.indexOf(order.status);
+
+        return (
+          <div className="order-card" key={order._id}>
+            <h3>Order ID: {order._id}</h3>
+
+            <p>Customer: {order.customerName}</p>
+            <p>Phone: {order.phone}</p>
+
+           <p>
+                 <strong>Delivery Address:</strong>{" "}
+                 {typeof order.deliveryAddress === "string"
+                  ? order.deliveryAddress
+                : order.deliveryAddress
+               ? [
+          order.deliveryAddress.addressLine,
+          order.deliveryAddress.city,
+          order.deliveryAddress.state,
+          order.deliveryAddress.postalCode,
+          order.deliveryAddress.country,
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : "Not available"}
+    </p>
+
+            <p>
+              <strong>Status:</strong> {order.status}
+            </p>
+
+            <p>
+              <strong>Total:</strong> ₹{order.totalAmount}
+            </p>
+
+            <p>
+              Date:{" "}
+              {order.createdAt
+                ? new Date(order.createdAt).toLocaleDateString()
+                : "Not available"}
+            </p>
+
+            <div className="tracking-details">
+              <h3>Track Your Order</h3>
+
+              <p>
+                <strong>Tracking ID:</strong>{" "}
+                {order.trackingId || "Not available"}
+              </p>
+
+              {order.courierName && (
+                <p>
+                  <strong>Courier:</strong> {order.courierName}
+                </p>
+              )}
+
+              {order.estimatedDelivery && (
+                <p>
+                  <strong>Estimated Delivery:</strong>{" "}
+                  {new Date(order.estimatedDelivery).toLocaleDateString()}
+                </p>
+              )}
+
+              {order.status === "Cancelled" ? (
+                <p className="tracking-cancelled">
+                  Your order has been cancelled.
+                </p>
+              ) : (
+                <div className="tracking-timeline">
+                  {trackingSteps.map((step, index) => {
+                    const completed = currentIndex >= index;
+
+                    const historyEntry = order.statusHistory?.find(
+                      (entry) => entry.status === step
+                    );
+
+                    return (
+                      <div
+                        className={`tracking-step ${
+                          completed ? "completed" : ""
+                        }`}
+                        key={step}
+                      >
+                        <div className="tracking-dot">
+                          {completed ? "✓" : index + 1}
+                        </div>
+
+                        <div className="tracking-step-info">
+                          <strong>{step}</strong>
+
+                          {historyEntry && (
+                            <p>
+                              {new Date(
+                                historyEntry.updatedAt
+                              ).toLocaleString()}
+                            </p>
+                          )}
+
+                          {historyEntry?.note && (
+                            <p>{historyEntry.note}</p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              ))
-            )}
+              )}
+            </div>
+
+            <h4>Order Items</h4>
+
+            {order.items?.map((item, index) => (
+              <p key={index}>
+                {item.productName} × {item.quantity} — ₹
+                {item.price * item.quantity}
+              </p>
+            ))}
           </div>
-        )}
-      </section>
+        );
+      })
+    )}
+  </div>
+)}
+</section>
       {/* ADMIN DASHBOARD */}
       {showAdminPanel && authUser?.role === "admin" && (
         <section className="orders-section admin-section">
@@ -1226,6 +1415,16 @@ const updateProductStock = async (productId, currentStock) => {
             <p>Customer: {authUser?.name}</p>
             <p>Email: {authUser?.email}</p>
             <p>Mobile: {authUser?.phone}</p>
+            <div className="filter-group address-field">
+            <label>Delivery Address</label>
+            <textarea
+             placeholder="Enter your complete delivery address"
+            value={deliveryAddress}
+            onChange={(e) => setDeliveryAddress(e.target.value)}
+            rows={4}
+             required
+            />
+           </div>
 
             <h3>Order Total: ₹{cartTotal}</h3>
 

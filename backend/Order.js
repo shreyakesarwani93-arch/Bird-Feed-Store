@@ -22,17 +22,11 @@ const orderSchema = new mongoose.Schema(
       required: true
     },
 
-    deliveryAddress: {
-      addressLine: String,
-      city: String,
-      state: String,
-      postalCode: String,
-      country: {
-        type: String,
-        default: "India"
-      }
-    },
-
+  deliveryAddress: {
+  type: String,
+  required: true,
+  trim: true
+},
     trackingId: {
       type: String,
       unique: true,

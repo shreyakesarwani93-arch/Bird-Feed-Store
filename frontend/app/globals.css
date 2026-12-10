@@ -1052,3 +1052,160 @@ button {
   background-color: #eeeeee;
   color: #777777;
 }
+
+/* ORDER TRACKING */
+.tracking-details {
+  margin-top: 22px;
+  padding: 20px;
+  background: #f8faf5;
+  border: 1px solid #e5eadf;
+  border-radius: 14px;
+}
+
+.tracking-details h3 {
+  color: #315b38;
+  margin-bottom: 15px;
+}
+
+.tracking-timeline {
+  margin-top: 22px;
+}
+
+.tracking-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  position: relative;
+  padding-bottom: 25px;
+  color: #888;
+}
+
+.tracking-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 32px;
+  width: 2px;
+  height: calc(100% - 30px);
+  background: #d7ddd3;
+}
+
+.tracking-step.completed {
+  color: #315b38;
+}
+
+.tracking-step.completed:not(:last-child)::before {
+  background: #4d8b57;
+}
+
+.tracking-dot {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e5e7eb;
+  color: #666;
+  font-weight: bold;
+  z-index: 1;
+}
+
+.tracking-step.completed .tracking-dot {
+  background: #4d8b57;
+  color: white;
+}
+
+.tracking-step-info p {
+  margin: 5px 0;
+  font-size: 13px;
+  color: #777;
+}
+
+.tracking-cancelled {
+  color: #c0392b;
+  font-weight: bold;
+}
+
+@media (max-width: 600px) {
+  .tracking-details {
+    padding: 14px;
+  }
+
+  .tracking-step {
+    gap: 10px;
+  }
+}
+/* PRODUCT FILTER PANEL */
+.filter-panel {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(150px, 1fr)) auto;
+  align-items: end;
+  gap: 18px;
+  padding: 24px;
+  margin: 25px 0;
+  background: #fffaf2;
+  border: 1px solid #eadfce;
+  border-radius: 16px;
+  box-shadow: 0 5px 18px rgba(70, 50, 25, 0.06);
+}
+
+.filter-panel h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #493c2b;
+  font-size: 20px;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.filter-group label {
+  color: #594a37;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.filter-group input,
+.filter-group select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #d8cbb8;
+  border-radius: 9px;
+  background: #fff;
+  color: #493c2b;
+  font-size: 14px;
+  outline: none;
+}
+
+.filter-group input:focus,
+.filter-group select:focus {
+  border-color: #8a704b;
+  box-shadow: 0 0 0 3px rgba(138, 112, 75, 0.12);
+}
+
+.filter-panel .outline-btn {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .filter-panel {
+    grid-template-columns: 1fr;
+    padding: 18px;
+    gap: 14px;
+  }
+
+  .filter-panel h3 {
+    font-size: 18px;
+  }
+
+  .filter-panel .outline-btn {
+    width: 100%;
+  }
+}
