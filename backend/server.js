@@ -19,6 +19,7 @@ app.use(express.json());
 
 app.use("/api/auth", authRoutes);
 
+
 // Home API
 app.get("/", (req, res) => {
   res.send("Bird Feed Store Backend is Running!");
@@ -51,7 +52,14 @@ app.post("/api/orders", authMiddleware, async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
-    const { items } = req.body;
+      
+        const { items, deliveryAddress } = req.body;
+
+        if (!deliveryAddress || !deliveryAddress.trim()) {
+        return res.status(400).json({
+         message: "Delivery address is required."
+     });
+    }
 
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({
@@ -137,10 +145,10 @@ app.post("/api/orders", authMiddleware, async (req, res) => {
     userId: req.user._id,
     customerName: req.user.name,
     email: req.user.email,
-    phone: req.user.phone,
-    items: orderItems,
-    totalAmount,
-
+     phone: req.user.phone,
+     deliveryAddress: deliveryAddress.trim(),
+      items: orderItems,
+      totalAmount,
     trackingId: `BFS-${Date.now()}`,
 
     status: "Pending",
