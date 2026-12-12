@@ -969,6 +969,23 @@ const updateProductStock = async (productId, currentStock) => {
             <p>Customer: {order.customerName}</p>
             <p>Phone: {order.phone}</p>
 
+            <p>
+               <strong>Delivery Address:</strong>{" "}
+               {typeof order.deliveryAddress === "string"
+                ? order.deliveryAddress
+                 : order.deliveryAddress
+               ? [
+               order.deliveryAddress.addressLine,
+               order.deliveryAddress.city,
+              order.deliveryAddress.state,
+              order.deliveryAddress.postalCode,
+               order.deliveryAddress.country,
+              ]
+                .filter(Boolean)
+                .join(", ")
+                : "Not available"}
+            </p>
+
            <p>
                  <strong>Delivery Address:</strong>{" "}
                  {typeof order.deliveryAddress === "string"
