@@ -453,8 +453,9 @@ fetchMyOrders();
   };
 
 
-// DOWNLOAD ORDER INVOICE PDF
-const downloadInvoice = (order) => {
+
+ // CREATE ORDER INVOICE PDF
+const createInvoicePDF = (order) => {
   const doc = new jsPDF();
 
   doc.setFontSize(20);
@@ -532,7 +533,24 @@ const downloadInvoice = (order) => {
     finalY + 9
   );
 
+  return doc;
+};
+
+
+// DOWNLOAD ORDER INVOICE PDF
+const downloadInvoice = (order) => {
+  const doc = createInvoicePDF(order);
   doc.save(`Invoice-${order._id}.pdf`);
+};
+
+
+// PRINT ORDER INVOICE
+const printInvoice = (order) => {
+  const doc = createInvoicePDF(order);
+
+  doc.autoPrint();
+
+  window.open(doc.output("bloburl"), "_blank");
 };
 
 
@@ -1070,6 +1088,13 @@ const updateProductStock = async (productId, currentStock) => {
                 onClick={() => downloadInvoice(order)}
               >
                 Download Invoice PDF
+            </button>
+           
+              <button
+               className="primary-btn"
+               onClick={() => printInvoice(order)}
+           >
+               Print Invoice
             </button>
 
             <p>Customer: {order.customerName}</p>
