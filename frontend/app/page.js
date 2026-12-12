@@ -1,5 +1,6 @@
 "use client";
-
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import { useEffect, useState } from "react";
 
 const API = "https://bird-feed-store.onrender.com";
@@ -451,7 +452,91 @@ fetchMyOrders();
     }
   };
 
- // FETCH ADMIN DASHBOARD DATA
+
+// DOWNLOAD ORDER INVOICE PDF
+const downloadInvoice = (order) => {
+  const doc = new jsPDF();
+
+  doc.setFontSize(20);
+  doc.text("Bird Feed Store", 14, 20);
+
+  doc.setFontSize(14);
+  doc.text("ORDER INVOICE", 14, 32);
+
+  doc.setFontSize(10);
+  doc.text(`Invoice Number: ${order._id}`, 14, 42);
+
+  doc.text(
+    `Order Date: ${
+      order.createdAt
+        ? new Date(order.createdAt).toLocaleDateString()
+        : "Not available"
+    }`,
+    14,
+    49
+  );
+
+  doc.text(`Customer: ${order.customerName || "Not available"}`, 14, 60);
+  doc.text(`Email: ${order.email || "Not available"}`, 14, 67);
+  doc.text(`Phone: ${order.phone || "Not available"}`, 14, 74);
+
+  const address =
+    typeof order.deliveryAddress === "string"
+      ? order.deliveryAddress
+      : order.deliveryAddress
+        ? [
+            order.deliveryAddress.addressLine,
+            order.deliveryAddress.city,
+            order.deliveryAddress.state,
+            order.deliveryAddress.postalCode,
+            order.deliveryAddress.country,
+          ]
+            .filter(Boolean)
+            .join(", ")
+        : "Not available";
+
+  doc.text("Delivery Address:", 14, 85);
+
+  const addressLines = doc.splitTextToSize(address, 180);
+  doc.text(addressLines, 14, 92);
+
+  const tableStartY = 92 + addressLines.length * 6 + 5;
+
+  autoTable(doc, {
+    startY: tableStartY,
+    head: [["Product", "Quantity", "Price", "Subtotal"]],
+    body: (order.items || []).map((item) => [
+      item.productName || "Product",
+      String(item.quantity || 0),
+      `Rs. ${Number(item.price || 0)}`,
+      `Rs. ${
+        Number(item.price || 0) * Number(item.quantity || 0)
+      }`,
+    ]),
+    theme: "grid",
+  });
+
+  const finalY = (doc.lastAutoTable?.finalY || tableStartY + 20) + 12;
+
+  doc.setFontSize(12);
+
+  doc.text(
+    `Total Amount: Rs. ${Number(order.totalAmount || 0)}`,
+    14,
+    finalY
+  );
+
+  doc.text(
+    `Order Status: ${order.status || "Pending"}`,
+    14,
+    finalY + 9
+  );
+
+  doc.save(`Invoice-${order._id}.pdf`);
+};
+
+
+// FETCH ADMIN DASHBOARD DATA
 const fetchAdminData = async () => {
   if (!authToken || authUser?.role !== "admin") {
     alert("Access denied. Admin only.");
@@ -478,26 +563,31 @@ const fetchAdminData = async () => {
     const dashboardData = await dashboardResponse.json();
     const ordersData = await ordersResponse.json();
     const productsData = await productsResponse.json();
-    console.log("Products API Status:",productsResponse.status);
-    console.log("Products Data:",productsData);
+
+    console.log("Products API Status:", productsResponse.status);
+    console.log("Products Data:", productsData);
 
     if (!dashboardResponse.ok) {
-      throw new Error(dashboardData.message || "Unable to load dashboard.");
+      throw new Error(
+        dashboardData.message || "Unable to load dashboard."
+      );
     }
 
-    setAdminProducts(productsData);
-
     if (!ordersResponse.ok) {
-      throw new Error(ordersData.message || "Unable to load orders.");
+      throw new Error(
+        ordersData.message || "Unable to load orders."
+      );
     }
 
     if (!productsResponse.ok) {
-      throw new Error(productsData.message || "Unable to load products.");
+      throw new Error(
+        productsData.message || "Unable to load products."
+      );
     }
 
+    setAdminProducts(productsData);
     setAdminDashboard(dashboardData);
     setAllOrders(ordersData);
-    setAdminProducts(productsData);
 
     setShowMyOrders(false);
     setShowCart(false);
@@ -511,7 +601,8 @@ const fetchAdminData = async () => {
   }
 };
 
-// UPDATE ORDER STATUS
+
+  // UPDATE ORDER STATUS
 const updateOrderStatus = async (orderId, newStatus) => {
   try {
     setUpdatingOrderId(orderId);
@@ -887,6 +978,7 @@ const updateProductStock = async (productId, currentStock) => {
             >
               View Details
             </button>
+
           </div>
         </article>
       );
@@ -972,6 +1064,13 @@ const updateProductStock = async (productId, currentStock) => {
            >
               View Details
              </button>
+
+             <button
+                className="primary-btn"
+                onClick={() => downloadInvoice(order)}
+              >
+                Download Invoice PDF
+            </button>
 
             <p>Customer: {order.customerName}</p>
             <p>Phone: {order.phone}</p>
