@@ -88,6 +88,7 @@ export default function Home() {
     const [showAdminPanel, setShowAdminPanel] = useState(false);
     const [adminDashboard, setAdminDashboard] = useState(null);
     const [allOrders, setAllOrders] = useState([]);
+    const [selectedOrder, setSelectedOrder] = useState(null);
     const [isLoadingAdmin, setIsLoadingAdmin] = useState(false);
     const [updatingOrderId, setUpdatingOrderId] = useState(null);
     const [adminProducts, setAdminProducts] = useState([]);
@@ -965,6 +966,12 @@ const updateProductStock = async (productId, currentStock) => {
         return (
           <div className="order-card" key={order._id}>
             <h3>Order ID: {order._id}</h3>
+            <button
+              className="primary-btn"
+              onClick={() => setSelectedOrder(order)}
+           >
+              View Details
+             </button>
 
             <p>Customer: {order.customerName}</p>
             <p>Phone: {order.phone}</p>
@@ -1237,6 +1244,77 @@ const updateProductStock = async (productId, currentStock) => {
           )}
         </section>
       )}
+
+      {/* ADMIN ORDER DETAILS MODAL */}
+{selectedOrder && (
+  <div
+    className="modal-overlay"
+    onClick={() => setSelectedOrder(null)}
+  >
+    <div
+      className="modal-box"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <button
+        className="close-btn modal-close"
+        onClick={() => setSelectedOrder(null)}
+      >
+        ×
+      </button>
+
+      <h2>Order Details 📦</h2>
+
+      <p><strong>Order ID:</strong> {selectedOrder._id}</p>
+      <p><strong>Customer:</strong> {selectedOrder.customerName}</p>
+      <p><strong>Email:</strong> {selectedOrder.email}</p>
+      <p><strong>Phone:</strong> {selectedOrder.phone}</p>
+
+      <p>
+        <strong>Delivery Address:</strong>{" "}
+        {typeof selectedOrder.deliveryAddress === "string"
+          ? selectedOrder.deliveryAddress
+          : selectedOrder.deliveryAddress
+            ? [
+                selectedOrder.deliveryAddress.addressLine,
+                selectedOrder.deliveryAddress.city,
+                selectedOrder.deliveryAddress.state,
+                selectedOrder.deliveryAddress.postalCode,
+                selectedOrder.deliveryAddress.country,
+              ].filter(Boolean).join(", ")
+            : "Not available"}
+      </p>
+
+      <p>
+        <strong>Order Date:</strong>{" "}
+        {selectedOrder.createdAt
+          ? new Date(selectedOrder.createdAt).toLocaleDateString()
+          : "Not available"}
+      </p>
+
+      <h3>Products</h3>
+
+      {selectedOrder.items?.map((item, index) => (
+        <p key={index}>
+          {item.productName} × {item.quantity} — ₹
+          {item.price * item.quantity}
+        </p>
+      ))}
+
+      <h3>Total Amount: ₹{selectedOrder.totalAmount}</h3>
+
+      <p>
+        <strong>Order Status:</strong> {selectedOrder.status}
+      </p>
+
+      <button
+        className="primary-btn full-btn"
+        onClick={() => setSelectedOrder(null)}
+      >
+        Close
+      </button>
+    </div>
+  </div>
+ )}
 
       {/* CART */}
       {showCart && (
