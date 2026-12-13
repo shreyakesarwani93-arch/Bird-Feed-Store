@@ -3,7 +3,19 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useEffect, useState } from "react";
 
-const API = "https://bird-feed-store.onrender.com";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer
+} from "recharts";
+
+
+
+const API = "http://localhost:5000";
 
 const initialProducts = [
   {
@@ -605,6 +617,7 @@ const fetchAdminData = async () => {
 
     setAdminProducts(productsData);
     setAdminDashboard(dashboardData);
+    console.log("ADMIN DASHBOARD DATA:", dashboardData);
     setAllOrders(ordersData);
 
     setShowMyOrders(false);
@@ -674,6 +687,7 @@ const updateOrderStatus = async (orderId, newStatus) => {
   }
 };
 
+
 // UPDATE PRODUCT STOCK
 const updateProductStock = async (productId, currentStock) => {
   const newStock = window.prompt(
@@ -704,24 +718,19 @@ const updateProductStock = async (productId, currentStock) => {
     );
 
     const responseText = await response.text();
-
     let data;
 
     try {
       data = JSON.parse(responseText);
     } catch {
-      console.error("Backend Response:", responseText);
-      throw new Error(
-        "Backend returned an invalid response. Please check API."
-      );
+      throw new Error("Backend returned an invalid response.");
     }
 
     if (!response.ok) {
-      throw new Error(
-        data.message || "Unable to update stock."
-      );
+      throw new Error(data.message || "Unable to update stock.");
     }
 
+    // Update product stock
     setAdminProducts((prevProducts) =>
       prevProducts.map((product) =>
         product._id === productId
@@ -730,13 +739,42 @@ const updateProductStock = async (productId, currentStock) => {
       )
     );
 
-    alert("Product stock updated successfully!");
+    // Refresh dashboard stock alerts
+    try {
+      const dashboardResponse = await fetch(
+        `${API}/api/admin/dashboard`,
+        {
+          headers: {
+            Authorization: `Bearer ${authToken}`,
+          },
+        }
+      );
+
+      const dashboardData = await dashboardResponse.json();
+
+      if (!dashboardResponse.ok) {
+        throw new Error(
+          dashboardData.message || "Dashboard refresh failed."
+        );
+      }
+
+      setAdminDashboard(dashboardData);
+
+    } catch (refreshError) {
+      console.error("Dashboard Refresh Error:", refreshError);
+      alert("Stock updated, but dashboard alerts could not refresh. Please reopen Admin Panel.");
+      return;
+    }
+
+    alert("Product stock and dashboard alerts updated successfully!");
 
   } catch (error) {
     console.error("Stock Update Error:", error);
     alert(error.message || "Something went wrong.");
   }
 };
+
+
   // CATEGORY CLICK
   const selectShopCategory = (categoryName) => {
     setCategory(categoryName === "Bird food" ? "Bird Food" : "All");
@@ -1266,10 +1304,152 @@ const updateProductStock = async (productId, currentStock) => {
                 </div>
 
                 <div className="order-card">
+                <h3>Delivered Orders</h3>
+                <p>{adminDashboard.deliveredOrders ?? 0}</p>
+                </div>
+
+                <div className="order-card">
                   <h3>Total Revenue</h3>
                   <p>₹{adminDashboard.totalRevenue ?? 0}</p>
                 </div>
               </div>
+
+{/* MONTHLY SALES OVERVIEW */}
+<h2>📊 Monthly Sales Overview</h2>
+
+<div className="order-card monthly-sales-chart">
+  <ResponsiveContainer width="100%" height={320}>
+    <BarChart
+      data={Array.from({ length: 6 }, (_, index) => {
+        const date = new Date();
+        date.setDate(1);
+        date.setMonth(date.getMonth() - (5 - index));
+
+        const key =
+          `${date.getFullYear()}-${String(
+            date.getMonth() + 1
+          ).padStart(2, "0")}`;
+
+        const sale = adminDashboard.monthlySales?.find(
+          (item) => item._id === key
+        );
+
+        return {
+          month: date.toLocaleString("en-IN", {
+            month: "short"
+          }),
+          totalSales: sale?.totalSales || 0
+        };
+      })}
+      margin={{ top: 20, right: 20, left: 10, bottom: 10 }}
+    >
+      <CartesianGrid strokeDasharray="3 3" />
+      <XAxis dataKey="month" />
+      <YAxis />
+      <Tooltip
+        formatter={(value) => [`₹${value}`, "Sales"]}
+      />
+      <Bar
+        dataKey="totalSales"
+        fill="#2e8b57"
+        name="Monthly Sales"
+        barSize={50}
+      />
+    </BarChart>
+  </ResponsiveContainer>
+</div>
+
+{/* STOCK ALERTS */}
+<div className="admin-stats">
+  <div className="order-card">
+    <h3>⚠️ Low Stock Products</h3>
+    <p>{adminDashboard.lowStockCount ?? 0}</p>
+    <small>Products with stock of 5 or less</small>
+  </div>
+
+  <div className="order-card">
+    <h3>🚫 Out of Stock Products</h3>
+    <p>{adminDashboard.outOfStockCount ?? 0}</p>
+    <small>Products currently unavailable</small>
+  </div>
+</div>
+
+{/* LOW STOCK PRODUCT LIST */}
+<h2>⚠️ Low Stock Alerts</h2>
+
+{adminDashboard.lowStockProducts?.length > 0 ? (
+  <div className="orders-list">
+    {adminDashboard.lowStockProducts.map((product) => (
+      <div className="order-card" key={product._id}>
+        <h3>{product.name}</h3>
+        <p>
+          Remaining Stock: <strong>{product.stock}</strong>
+        </p>
+        <p>Please update product stock soon.</p>
+      </div>
+    ))}
+  </div>
+) : (
+  <p>All products have sufficient stock.</p>
+)}
+
+{/* OUT OF STOCK PRODUCT LIST */}
+<h2>🚫 Out of Stock Products</h2>
+
+{adminDashboard.outOfStockProducts?.length > 0 ? (
+  <div className="orders-list">
+    {adminDashboard.outOfStockProducts.map((product) => (
+      <div className="order-card" key={product._id}>
+        <h3>{product.name}</h3>
+        <p><strong>Stock: 0</strong></p>
+        <p>This product is currently unavailable.</p>
+      </div>
+    ))}
+  </div>
+) : (
+  <p>No products are out of stock.</p>
+)}
+
+<h2>📊 Stock Summary</h2>
+
+<div className="stock-summary">
+
+  <div className="stock-summary-card">
+    <h3>Total Products</h3>
+    <p>{adminProducts.length}</p>
+  </div>
+
+  <div className="stock-summary-card">
+    <h3>In Stock</h3>
+    <p>
+      {adminProducts.filter(
+        (product) => Number(product.stock ?? 0) > 5
+      ).length}
+    </p>
+  </div>
+
+  <div className="stock-summary-card">
+    <h3>Low Stock</h3>
+    <p>
+      {adminProducts.filter(
+        (product) =>
+          Number(product.stock ?? 0) > 0 &&
+          Number(product.stock ?? 0) <= 5
+      ).length}
+    </p>
+  </div>
+
+  <div className="stock-summary-card">
+    <h3>Out of Stock</h3>
+    <p>
+      {adminProducts.filter(
+        (product) => Number(product.stock ?? 0) === 0
+      ).length}
+    </p>
+  </div>
+
+</div>
+
 
               <h2>Manage Product Stock 📦</h2>
 
@@ -1285,13 +1465,24 @@ const updateProductStock = async (productId, currentStock) => {
         Current Stock: <strong>{product.stock ?? 0}</strong>
       </p>
 
-      <p>
-        Availability:{" "}
-        <strong>
-          {product.stock > 0 ? "In Stock" : "Out of Stock"}
-        </strong>
-      </p>
-
+     <p>
+          Stock Status:{" "}
+         <strong
+           className={`stock-status ${
+            Number(product.stock ?? 0) === 0
+            ? "out-of-stock"
+            : Number(product.stock ?? 0) <= 5
+          ? "low-stock"
+          : "in-stock"
+         }`}
+       >
+          {Number(product.stock ?? 0) === 0
+          ? "Out of Stock"
+           : Number(product.stock ?? 0) <= 5
+            ? "Low Stock"
+           : "In Stock"}
+          </strong>
+     </p>
       <button
         className="primary-btn"
         onClick={() =>
@@ -1303,6 +1494,37 @@ const updateProductStock = async (productId, currentStock) => {
     </div>
   ))}
 </div>
+
+<h2>🕒 Recent Orders</h2>
+
+{allOrders.length === 0 ? (
+  <p>No recent orders found.</p>
+) : (
+  <div className="orders-list">
+    {allOrders.slice(0, 5).map((order) => (
+      <div className="order-card" key={order._id}>
+        <h3>Order ID: {order._id}</h3>
+
+        <p>Customer: {order.customerName}</p>
+
+        <p>
+          Amount: ₹{order.totalAmount}
+        </p>
+
+        <p>
+          Date:{" "}
+          {order.createdAt
+            ? new Date(order.createdAt).toLocaleDateString()
+            : "Not available"}
+        </p>
+
+        <p>
+          Order Status: <strong>{order.status}</strong>
+        </p>
+      </div>
+    ))}
+  </div>
+)}
 
               <h2>All Customer Orders 📦</h2>
 

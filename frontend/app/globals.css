@@ -1209,3 +1209,58 @@ button {
     width: 100%;
   }
 }
+
+.stock-status {
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.in-stock {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+.low-stock {
+  color: #b45309;
+  background: #fef3c7;
+}
+
+.out-of-stock {
+  color: #dc2626;
+  background: #fee2e2;
+}
+
+.stock-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+  margin: 20px 0 30px;
+}
+
+.stock-summary-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 20px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.stock-summary-card h3 {
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+
+.stock-summary-card p {
+  font-size: 28px;
+  font-weight: 700;
+  color: #15803d;
+}
+
+@media (max-width: 768px) {
+  .stock-summary {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

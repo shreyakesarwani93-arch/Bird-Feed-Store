@@ -220,17 +220,17 @@ app.get("/api/orders/my", authMiddleware, async (req, res) => {
   }
 });
 
-// ==================================
-// ADMIN PANEL APIs
-// ==================================
+
 
 // Admin Dashboard
+console.log("NEW ANALYTICS DASHBOARD ROUTE LOADED");
 app.get(
   "/api/admin/dashboard",
   authMiddleware,
   adminMiddleware,
   async (req, res) => {
     try {
+      console.log("NEW ANALYTICS DASHBOARD ROUTE HIT");
       const totalOrders = await Order.countDocuments();
 
       const totalCustomers = await User.countDocuments({
@@ -239,6 +239,10 @@ app.get(
 
       const pendingOrders = await Order.countDocuments({
         status: "Pending"
+      });
+
+      const deliveredOrders = await Order.countDocuments({
+        status: "Delivered"
       });
 
       const revenueResult = await Order.aggregate([
@@ -255,20 +259,75 @@ app.get(
         }
       ]);
 
+      // Low Stock Products
+      const lowStockProducts = await Product.find({
+        stock: { $gt: 0, $lte: 5 }
+      }).select("name stock");
+
+      // Out of Stock Products
+      const outOfStockProducts = await Product.find({
+        stock: 0
+      }).select("name stock");
+
+      // Last 6 Months Sales
+      const sixMonthsAgo = new Date();
+      sixMonthsAgo.setDate(1);
+      sixMonthsAgo.setHours(0, 0, 0, 0);
+      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
+
+      const monthlySales = await Order.aggregate([
+        {
+          $match: {
+            status: { $ne: "Cancelled" },
+            createdAt: { $gte: sixMonthsAgo }
+          }
+        },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: "%Y-%m",
+                date: "$createdAt",
+                timezone: "Asia/Kolkata"
+              }
+            },
+            totalSales: { $sum: "$totalAmount" },
+            totalOrders: { $sum: 1 }
+          }
+        },
+        {
+          $sort: { _id: 1 }
+        }
+      ]);
+
       res.json({
+        analyticsVersion: "NEW-2026",
         totalOrders,
         totalCustomers,
         pendingOrders,
-        totalRevenue: revenueResult[0]?.total || 0
+        deliveredOrders,
+        totalRevenue: revenueResult[0]?.total || 0,
+
+        lowStockCount: lowStockProducts.length,
+        lowStockProducts,
+
+        outOfStockCount: outOfStockProducts.length,
+        outOfStockProducts,
+
+        monthlySales
       });
 
     } catch (error) {
+      console.error("Admin Dashboard Error:", error);
+
       res.status(500).json({
         message: "Unable to load admin dashboard."
       });
     }
   }
 );
+
+      
 
 // Admin: View all customer orders
 app.get(
@@ -291,73 +350,7 @@ app.get(
   }
 );
 
-// Admin: Update order status
-app.patch(
-  "/api/admin/orders/:id/status",
-  authMiddleware,
-  adminMiddleware,
-  async (req, res) => {
-    try {
-      const { status } = req.body;
 
-      const allowedStatuses = [
-        "Pending",
-        "Approved",
-        "Packed",
-        "Shipped",
-        "Out for Delivery",
-        "Delivered",
-        "Cancelled"
-      ];
-
-      if (!allowedStatuses.includes(status)) {
-        return res.status(400).json({
-          message: "Invalid order status."
-        });
-      }
-
-      if (!mongoose.isValidObjectId(req.params.id)) {
-        return res.status(400).json({
-          message: "Invalid order ID."
-        });
-      }
-
-      const order = await Order.findById(req.params.id);
-
-      if (!order) {
-        return res.status(404).json({
-          message: "Order not found."
-        });
-      }
-
-      order.status = status;
-
-      if (!Array.isArray(order.statusHistory)) {
-        order.statusHistory = [];
-      }
-
-      order.statusHistory.push({
-        status: status,
-        updatedAt: new Date(),
-        note: `Order status updated to ${status}.`
-      });
-
-      await order.save();
-
-      res.json({
-        message: "Order status updated successfully!",
-        order
-      });
-
-    } catch (error) {
-      console.error("Update Order Status Error:", error);
-
-      res.status(500).json({
-        message: error.message
-      });
-    }
-  }
-);
 
 // Admin: Update product stock
 app.patch(
