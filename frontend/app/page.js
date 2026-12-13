@@ -15,7 +15,7 @@ import {
 
 
 
-const API = "http://localhost:5000";
+const API = "https://bird-feed-store.onrender.com";
 
 const initialProducts = [
   {
