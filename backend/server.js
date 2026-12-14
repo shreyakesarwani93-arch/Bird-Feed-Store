@@ -445,7 +445,28 @@ app.get(
   }
 );
 
+// Admin: View all registered customers
+app.get(
+  "/api/admin/customers",
+  authMiddleware,
+  adminMiddleware,
+  async (req, res) => {
+    try {
+      const customers = await User.find({ role: "customer" })
+        .select("name email phone createdAt")
+        .sort({ createdAt: -1 });
 
+      res.json(customers);
+
+    } catch (error) {
+      console.error("Fetch Customers Error:", error);
+
+      res.status(500).json({
+        message: "Unable to fetch customers."
+      });
+    }
+  }
+);
 
 // Admin: Update product stock
 app.patch(

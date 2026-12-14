@@ -104,6 +104,7 @@ export default function Home() {
     const [isLoadingAdmin, setIsLoadingAdmin] = useState(false);
     const [updatingOrderId, setUpdatingOrderId] = useState(null);
     const [adminProducts, setAdminProducts] = useState([]);
+    const [allCustomers, setAllCustomers] = useState([]);
   
     // RESTORE LOGIN SESSION
   useEffect(() => {
@@ -579,19 +580,22 @@ const fetchAdminData = async () => {
       Authorization: `Bearer ${authToken}`,
     };
 
-    const [
-      dashboardResponse,
-      ordersResponse,
-      productsResponse,
-    ] = await Promise.all([
-      fetch(`${API}/api/admin/dashboard`, { headers }),
-      fetch(`${API}/api/admin/orders`, { headers }),
-      fetch(`${API}/api/products`),
-    ]);
+   const [
+  dashboardResponse,
+  ordersResponse,
+  productsResponse,
+  customersResponse,
+] = await Promise.all([
+  fetch(`${API}/api/admin/dashboard`, { headers }),
+  fetch(`${API}/api/admin/orders`, { headers }),
+  fetch(`${API}/api/products`),
+  fetch(`${API}/api/admin/customers`, { headers }),
+]);
 
     const dashboardData = await dashboardResponse.json();
     const ordersData = await ordersResponse.json();
     const productsData = await productsResponse.json();
+    const customersData = await customersResponse.json();
 
     console.log("Products API Status:", productsResponse.status);
     console.log("Products Data:", productsData);
@@ -614,7 +618,14 @@ const fetchAdminData = async () => {
       );
     }
 
+    if (!customersResponse.ok) {
+  throw new Error(
+    customersData.message || "Unable to load customers."
+  );
+}
+
     setAdminProducts(productsData);
+    setAllCustomers(customersData);
     setAdminDashboard(dashboardData);
     console.log("ADMIN DASHBOARD DATA:", dashboardData);
     setAllOrders(ordersData);
@@ -1314,6 +1325,43 @@ const updateProductStock = async (productId, currentStock) => {
         <p>₹{adminDashboard.totalRevenue ?? 0}</p>
       </div>
     </div>
+ 
+      {/* CUSTOMER MANAGEMENT */}
+<h2>👥 Customer Management</h2>
+
+<div className="order-card">
+  {allCustomers.length > 0 ? (
+    <div className="table-responsive">
+      <table className="admin-table">
+        <thead>
+          <tr>
+            <th>Customer Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Registration Date</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {allCustomers.map((customer) => (
+            <tr key={customer._id}>
+              <td>{customer.name}</td>
+              <td>{customer.email}</td>
+              <td>{customer.phone || "N/A"}</td>
+              <td>
+                {customer.createdAt
+                  ? new Date(customer.createdAt).toLocaleDateString("en-IN")
+                  : "N/A"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  ) : (
+    <p>No registered customers found.</p>
+  )}
+</div>
 
     {/* CUSTOMER ANALYTICS */}
     <h2>👥 Customer Analytics</h2>
