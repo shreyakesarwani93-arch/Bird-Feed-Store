@@ -1264,3 +1264,122 @@ button {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+
+.view-orders-btn {
+  background: #198754;
+  color: #ffffff;
+  border: none;
+  padding: 9px 16px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  white-space: nowrap;
+}
+
+.view-orders-btn:hover {
+  background: #146c43;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(25, 135, 84, 0.2);
+}
+
+.view-orders-btn:active {
+  transform: scale(0.97);
+}
+
+.view-orders-btn:focus-visible {
+  outline: 3px solid rgba(25, 135, 84, 0.3);
+  outline-offset: 3px;
+}
+
+
+.customer-order-history {
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+}
+
+.customer-order-history h2 {
+  margin-bottom: 18px;
+  color: #1f2937;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.customer-order-history button {
+  margin-bottom: 18px;
+}
+
+.customer-order-history .admin-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.customer-order-history .admin-table th {
+  background: #f3f7f5;
+  color: #245b40;
+}
+
+.customer-order-history .admin-table th,
+.customer-order-history .admin-table td {
+  padding: 13px;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: left;
+}
+
+@media (max-width: 600px) {
+  .customer-order-history {
+    padding: 14px;
+  }
+}
+
+
+.status-badge {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-transform: capitalize;
+}
+
+.status-pending {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.status-approved {
+  background: #cfe2ff;
+  color: #084298;
+}
+
+.status-packed {
+  background: #e2d9f3;
+  color: #59359a;
+}
+
+.status-shipped {
+  background: #cff4fc;
+  color: #055160;
+}
+
+.status-out-for-delivery {
+  background: #ffe5d0;
+  color: #984c0c;
+}
+
+.status-delivered {
+  background: #d1e7dd;
+  color: #0f5132;
+}
+
+.status-cancelled {
+  background: #f8d7da;
+  color: #842029;
+}

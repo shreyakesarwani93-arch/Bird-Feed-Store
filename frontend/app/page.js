@@ -105,6 +105,8 @@ export default function Home() {
     const [updatingOrderId, setUpdatingOrderId] = useState(null);
     const [adminProducts, setAdminProducts] = useState([]);
     const [allCustomers, setAllCustomers] = useState([]);
+    const [customerSearch, setCustomerSearch] = useState("");
+    const [selectedCustomer, setSelectedCustomer] = useState(null);
   
     // RESTORE LOGIN SESSION
   useEffect(() => {
@@ -1328,6 +1330,14 @@ const updateProductStock = async (productId, currentStock) => {
  
       {/* CUSTOMER MANAGEMENT */}
 <h2>👥 Customer Management</h2>
+<div className="customer-search-box">
+  <input
+    type="text"
+    placeholder="🔍 Search by name, email or phone..."
+    value={customerSearch}
+    onChange={(e) => setCustomerSearch(e.target.value)}
+  />
+</div>
 
 <div className="order-card">
   {allCustomers.length > 0 ? (
@@ -1339,11 +1349,22 @@ const updateProductStock = async (productId, currentStock) => {
             <th>Email</th>
             <th>Phone</th>
             <th>Registration Date</th>
+            <th>Action</th>
           </tr>
         </thead>
 
         <tbody>
-          {allCustomers.map((customer) => (
+          {allCustomers
+           .filter((customer) => {
+          const search = customerSearch.toLowerCase();
+
+          return (
+          customer.name?.toLowerCase().includes(search) ||
+          customer.email?.toLowerCase().includes(search) ||
+           customer.phone?.includes(customerSearch)
+        );
+        })
+           .map((customer) => (
             <tr key={customer._id}>
               <td>{customer.name}</td>
               <td>{customer.email}</td>
@@ -1353,6 +1374,14 @@ const updateProductStock = async (productId, currentStock) => {
                   ? new Date(customer.createdAt).toLocaleDateString("en-IN")
                   : "N/A"}
               </td>
+              <td>
+              <button
+             className="view-orders-btn"
+             onClick={() => setSelectedCustomer(customer)}
+           >
+            View Orders
+            </button>
+            </td>
             </tr>
           ))}
         </tbody>
@@ -1362,6 +1391,68 @@ const updateProductStock = async (productId, currentStock) => {
     <p>No registered customers found.</p>
   )}
 </div>
+
+{/* SELECTED CUSTOMER ORDER HISTORY */}
+{selectedCustomer && (
+ <div className="order-card customer-order-history">
+    <h2>📦 Order History - {selectedCustomer.name}</h2>
+
+    <button
+      type="button"
+      onClick={() => setSelectedCustomer(null)}
+    >
+      Close
+    </button>
+
+    {allOrders.filter(
+      (order) =>
+        String(order.userId?._id || order.userId) ===
+        String(selectedCustomer._id)
+    ).length > 0 ? (
+      <div className="table-responsive">
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Order Date</th>
+              <th>Total Amount</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {allOrders
+              .filter(
+                (order) =>
+                  String(order.userId?._id || order.userId) ===
+                  String(selectedCustomer._id)
+              )
+              .map((order) => (
+                <tr key={order._id}>
+                  <td>{order._id.slice(-8)}</td>
+                  <td>
+                    {order.createdAt
+                      ? new Date(order.createdAt).toLocaleDateString("en-IN")
+                      : "N/A"}
+                  </td>
+                  <td>₹{order.totalAmount ?? 0}</td>
+                 <td>
+                  <span className={`status-badge status-${order.status
+                  ?.toLowerCase()
+                  .replace(/\s+/g, "-")}`}>
+                 {order.status}
+                 </span>
+                 </td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <p>No orders found for this customer.</p>
+    )}
+  </div>
+)}
 
     {/* CUSTOMER ANALYTICS */}
     <h2>👥 Customer Analytics</h2>
