@@ -19,7 +19,6 @@ app.use(express.json());
 
 app.use("/api/auth", authRoutes);
 
-
 // Home API
 app.get("/", (req, res) => {
   res.send("Bird Feed Store Backend is Running!");
@@ -221,9 +220,9 @@ app.get("/api/orders/my", authMiddleware, async (req, res) => {
 });
 
 
-
 // Admin Dashboard
 console.log("NEW ANALYTICS DASHBOARD ROUTE LOADED");
+
 app.get(
   "/api/admin/dashboard",
   authMiddleware,
@@ -231,20 +230,45 @@ app.get(
   async (req, res) => {
     try {
       console.log("NEW ANALYTICS DASHBOARD ROUTE HIT");
+
+      // Basic Dashboard Counts
       const totalOrders = await Order.countDocuments();
 
       const totalCustomers = await User.countDocuments({
         role: { $ne: "admin" }
       });
 
+      // New Customers This Month
+      const now = new Date();
+
+      const istNow = new Date(
+        now.getTime() + 330 * 60 * 1000
+      );
+
+      const monthStart = new Date(
+        Date.UTC(
+          istNow.getUTCFullYear(),
+          istNow.getUTCMonth(),
+          1
+        ) - 330 * 60 * 1000
+      );
+
+      const newCustomersThisMonth = await User.countDocuments({
+        role: { $ne: "admin" },
+        createdAt: { $gte: monthStart }
+      });
+
+      // Pending Orders
       const pendingOrders = await Order.countDocuments({
         status: "Pending"
       });
 
+      // Delivered Orders
       const deliveredOrders = await Order.countDocuments({
         status: "Delivered"
       });
 
+      // Total Revenue
       const revenueResult = await Order.aggregate([
         {
           $match: {
@@ -300,12 +324,84 @@ app.get(
         }
       ]);
 
+      // Customer Analytics
+      const customerAnalyticsResult = await Order.aggregate([
+        {
+          $match: {
+            status: { $ne: "Cancelled" }
+          }
+        },
+        {
+          $group: {
+            _id: "$userId",
+            customerName: { $first: "$customerName" },
+            email: { $first: "$email" },
+            totalOrders: { $sum: 1 },
+            totalSpent: { $sum: "$totalAmount" }
+          }
+        },
+        {
+          $facet: {
+            repeatCustomers: [
+              {
+                $match: {
+                  totalOrders: { $gt: 1 }
+                }
+              },
+              {
+                $count: "count"
+              }
+            ],
+            topCustomers: [
+              {
+                $sort: {
+                  totalSpent: -1
+                }
+              },
+              {
+                $limit: 5
+              },
+              {
+                $project: {
+                  _id: 0,
+                  customerId: "$_id",
+                  customerName: 1,
+                  email: 1,
+                  totalOrders: 1,
+                  totalSpent: 1
+                }
+              }
+            ]
+          }
+        }
+      ]);
+
+      const customerAnalytics =
+        customerAnalyticsResult[0] || {};
+        console.log(
+        "CUSTOMER ANALYTICS DEBUG:",
+         JSON.stringify(customerAnalyticsResult, null, 2)
+       );
+
+      const repeatCustomers =
+        customerAnalytics.repeatCustomers?.[0]?.count || 0;
+
+      const topCustomers =
+        customerAnalytics.topCustomers || [];
+
+      // Dashboard Response
       res.json({
         analyticsVersion: "NEW-2026",
+
         totalOrders,
         totalCustomers,
+        newCustomersThisMonth,
+        repeatCustomers,
+        topCustomers,
+
         pendingOrders,
         deliveredOrders,
+
         totalRevenue: revenueResult[0]?.total || 0,
 
         lowStockCount: lowStockProducts.length,
@@ -326,7 +422,6 @@ app.get(
     }
   }
 );
-
       
 
 // Admin: View all customer orders

@@ -14,7 +14,6 @@ import {
 } from "recharts";
 
 
-
 const API = "https://bird-feed-store.onrender.com";
 
 const initialProducts = [
@@ -1283,81 +1282,132 @@ const updateProductStock = async (productId, currentStock) => {
             </button>
           </div>
 
-          {isLoadingAdmin ? (
-            <p>Loading dashboard...</p>
-          ) : adminDashboard ? (
-            <>
-              <div className="admin-stats">
-                <div className="order-card">
-                  <h3>Total Orders</h3>
-                  <p>{adminDashboard.totalOrders ?? 0}</p>
-                </div>
+       
+{isLoadingAdmin ? (
+  <p>Loading dashboard...</p>
+) : adminDashboard ? (
+  <>
+    {/* ADMIN DASHBOARD STATS */}
+    <div className="admin-stats">
+      <div className="order-card">
+        <h3>Total Orders</h3>
+        <p>{adminDashboard.totalOrders ?? 0}</p>
+      </div>
 
-                <div className="order-card">
-                  <h3>Total Customers</h3>
-                  <p>{adminDashboard.totalCustomers ?? 0}</p>
-                </div>
+      <div className="order-card">
+        <h3>Total Customers</h3>
+        <p>{adminDashboard.totalCustomers ?? 0}</p>
+      </div>
 
-                <div className="order-card">
-                  <h3>Pending Orders</h3>
-                  <p>{adminDashboard.pendingOrders ?? 0}</p>
-                </div>
+      <div className="order-card">
+        <h3>Pending Orders</h3>
+        <p>{adminDashboard.pendingOrders ?? 0}</p>
+      </div>
 
-                <div className="order-card">
-                <h3>Delivered Orders</h3>
-                <p>{adminDashboard.deliveredOrders ?? 0}</p>
-                </div>
+      <div className="order-card">
+        <h3>Delivered Orders</h3>
+        <p>{adminDashboard.deliveredOrders ?? 0}</p>
+      </div>
 
-                <div className="order-card">
-                  <h3>Total Revenue</h3>
-                  <p>₹{adminDashboard.totalRevenue ?? 0}</p>
-                </div>
-              </div>
+      <div className="order-card">
+        <h3>Total Revenue</h3>
+        <p>₹{adminDashboard.totalRevenue ?? 0}</p>
+      </div>
+    </div>
 
-{/* MONTHLY SALES OVERVIEW */}
-<h2>📊 Monthly Sales Overview</h2>
+    {/* CUSTOMER ANALYTICS */}
+    <h2>👥 Customer Analytics</h2>
 
-<div className="order-card monthly-sales-chart">
-  <ResponsiveContainer width="100%" height={320}>
-    <BarChart
-      data={Array.from({ length: 6 }, (_, index) => {
-        const date = new Date();
-        date.setDate(1);
-        date.setMonth(date.getMonth() - (5 - index));
+    <div className="admin-stats">
+      <div className="order-card">
+        <h3>New Customers This Month</h3>
+        <p>{adminDashboard.newCustomersThisMonth ?? 0}</p>
+      </div>
 
-        const key =
-          `${date.getFullYear()}-${String(
-            date.getMonth() + 1
-          ).padStart(2, "0")}`;
+      <div className="order-card">
+        <h3>Repeat Customers</h3>
+        <p>{adminDashboard.repeatCustomers ?? 0}</p>
+      </div>
+    </div>
 
-        const sale = adminDashboard.monthlySales?.find(
-          (item) => item._id === key
-        );
+    {/* TOP 5 CUSTOMERS */}
+    <h2>🏆 Top 5 Customers</h2>
 
-        return {
-          month: date.toLocaleString("en-IN", {
-            month: "short"
-          }),
-          totalSales: sale?.totalSales || 0
-        };
-      })}
-      margin={{ top: 20, right: 20, left: 10, bottom: 10 }}
-    >
-      <CartesianGrid strokeDasharray="3 3" />
-      <XAxis dataKey="month" />
-      <YAxis />
-      <Tooltip
-        formatter={(value) => [`₹${value}`, "Sales"]}
-      />
-      <Bar
-        dataKey="totalSales"
-        fill="#2e8b57"
-        name="Monthly Sales"
-        barSize={50}
-      />
-    </BarChart>
-  </ResponsiveContainer>
-</div>
+    <div className="order-card">
+      {adminDashboard.topCustomers?.length > 0 ? (
+        <div className="table-responsive">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Customer Name</th>
+                <th>Email</th>
+                <th>Total Orders</th>
+                <th>Total Spent</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {adminDashboard.topCustomers.map((customer) => (
+                <tr key={customer.customerId}>
+                  <td>{customer.customerName}</td>
+                  <td>{customer.email || "N/A"}</td>
+                  <td>{customer.totalOrders}</td>
+                  <td>₹{customer.totalSpent}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p>No customer purchase data available yet.</p>
+      )}
+    </div>
+
+    {/* MONTHLY SALES OVERVIEW */}
+    <h2>📊 Monthly Sales Overview</h2>
+
+    <div className="order-card monthly-sales-chart">
+      <ResponsiveContainer width="100%" height={320}>
+        <BarChart
+          data={Array.from({ length: 6 }, (_, index) => {
+            const date = new Date();
+            date.setDate(1);
+            date.setMonth(date.getMonth() - (5 - index));
+
+            const key =
+              `${date.getFullYear()}-${String(
+                date.getMonth() + 1
+              ).padStart(2, "0")}`;
+
+            const sale = adminDashboard.monthlySales?.find(
+              (item) => item._id === key
+            );
+
+            return {
+              month: date.toLocaleString("en-IN", {
+                month: "short"
+              }),
+              totalSales: sale?.totalSales || 0
+            };
+          })}
+          margin={{ top: 20, right: 20, left: 10, bottom: 10 }}
+        >
+          <CartesianGrid strokeDasharray="3 3" />
+          <XAxis dataKey="month" />
+          <YAxis />
+          <Tooltip
+            formatter={(value) => [`₹${value}`, "Sales"]}
+          />
+          <Bar
+            dataKey="totalSales"
+            fill="#2e8b57"
+            name="Monthly Sales"
+            barSize={50}
+          />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  
 
 {/* STOCK ALERTS */}
 <div className="admin-stats">
@@ -1539,6 +1589,7 @@ const updateProductStock = async (productId, currentStock) => {
                       <p>Customer: {order.customerName}</p>
                       <p>Email: {order.email}</p>
                       <p>Phone: {order.phone}</p>
+                      <p>Delivery Address: {order.deliveryAddress || "Not available"}</p>
                       <p>Total Amount: ₹{order.totalAmount}</p>
 
                       <p>
@@ -1570,11 +1621,13 @@ const updateProductStock = async (productId, currentStock) => {
                           updateOrderStatus(order._id, e.target.value)
                         }
                       >
-                        <option value="Pending">Pending</option>
-                        <option value="Approved">Approved</option>
-                        <option value="Shipped">Shipped</option>
-                        <option value="Delivered">Delivered</option>
-                        <option value="Cancelled">Cancelled</option>
+                       <option value="Pending">Pending</option>
+                       <option value="Approved">Approved</option>
+                       <option value="Packed">Packed</option>
+                       <option value="Shipped">Shipped</option>
+                       <option value="Out for Delivery">Out for Delivery</option>
+                       <option value="Delivered">Delivered</option>
+                       <option value="Cancelled">Cancelled</option>
                       </select>
 
                       {updatingOrderId === order._id && (
